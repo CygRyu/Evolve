@@ -4,6 +4,18 @@ import { clearElement } from './../functions.js';
 export const changeList = [
     { // Fan expansion (not part of the official game)
         version: `1.4.10`,
+        revision: ` Silverblood Expansion v1.2 (part 3)`,
+        date: `11/29/2026`,
+        changes: [
+            `New resource: Pale Ichor, left behind by slain Awakened Ones. It only comes from kills, and it can't be bought.`,
+            `Stillwater Tonic now takes Pale Ichor to brew.`,
+            `Wake the blood: spend Pale Ichor for a recruit pool with stronger candidates.`,
+            `New building: Silver Crucible (Industrialization). It burns Pale Ichor for a Knowledge bonus.`,
+            `Pale Ichor can be sold from the warrior panel, but the people's Trust suffers.`
+        ]
+    },
+    { // Fan expansion (not part of the official game)
+        version: `1.4.10`,
         revision: ` Silverblood Expansion v1.2 (part 2)`,
         date: `11/28/2026`,
         changes: [

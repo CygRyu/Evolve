@@ -12,7 +12,7 @@
 import { global, sizeApproximation } from './vars.js';
 import { loc } from './locale.js';
 import { vBind, messageQueue, clearElement } from './functions.js';
-import { yokiActive, yokiState, hallsFunded, abyssVars, trustChange, trustVars, trustFeeMult, trustStatBonus, trustLoyaltyDay } from './silverblood.js';
+import { yokiActive, yokiState, hallsFunded, abyssVars, trustChange, trustVars, trustFeeMult, trustStatBonus, trustLoyaltyDay, ichorVars, ichorActive, ichorAmount, spendIchor, sellIchor } from './silverblood.js';
 import { traits } from './races.js';
 import { armyRating, garrisonSize } from './civics.js';
 
@@ -213,6 +213,7 @@ export function warriorState(){
     if (w.tonic === undefined){ w.tonic = 0; }
     if (w.woke === undefined){ w.woke = 0; }
     if (w.wildSlain === undefined){ w.wildSlain = 0; }
+    if (w.brewing === undefined){ w.brewing = true; }
     if (!w.dir){ w.dir = { rotate: false, hold: false, handlers: false, card: 'ask', hire: false }; }
     if (w.msg !== undefined){ delete w.msg; }
     w.roster.forEach(wr => {
@@ -352,10 +353,10 @@ function feeFor(stats){
     return Math.round(base * q * q * trustFeeMult());
 }
 
-export function makeWarrior(){
+export function makeWarrior(extra){
     let w = warriorState();
     let stats = {}, growth = {};
-    let bonus = trustStatBonus();
+    let bonus = trustStatBonus() + (extra || 0);
     warriorVars.stats.forEach(s => {
         stats[s] = clamp(rollStat() + bonus, 1, 100);
         growth[s] = rand(20, 70);
@@ -397,7 +398,7 @@ function baseWage(wr){
     return Math.max(1, Math.round(wage));
 }
 
-export function refreshPool(paid){
+export function refreshPool(paid, extra){
     let w = warriorState();
     if (paid){
         let cost = refreshCost();
@@ -405,7 +406,7 @@ export function refreshPool(paid){
         global.resource.Money.amount -= cost;
     }
     w.pool.splice(0, w.pool.length);
-    for (let i = 0; i < warriorVars.poolSize; i++){ w.pool.push(makeWarrior()); }
+    for (let i = 0; i < warriorVars.poolSize; i++){ w.pool.push(makeWarrior(extra)); }
 
     // A former warrior may ask to come back.
     let ready = w.vets.filter(v => v.mood !== 'bitter' && today() - v.left >= warriorVars.vetMin);
@@ -417,6 +418,14 @@ export function refreshPool(paid){
         w.pool[w.pool.length - 1] = offer;
     }
     w.refresh = warriorVars.poolRefreshDays;
+    return true;
+}
+
+// "Wake the blood": a new recruit pool with stronger candidates, paid in Pale Ichor.
+export function wakeBlood(){
+    if (!spendIchor(ichorVars.wake)){ return false; }
+    refreshPool(false, ichorVars.wakeStats);
+    messageQueue(loc('sw_wake_done'),'info',false,['combat']);
     return true;
 }
 
@@ -1061,9 +1070,16 @@ function dailyTick(w){
     autoHire(w);
 
     // Stillwater Tonic
+    // Each tonic takes Pale Ichor; brewing pauses without it.
     let cap = tonicCap();
+    w.brewing = false;
     if (cap > 0 && w.tonic < cap){
-        w.tonic = Math.min(cap, w.tonic + global.city.apothecary.count / warriorVars.tonicDays);
+        let brew = Math.min(cap - w.tonic, global.city.apothecary.count / warriorVars.tonicDays);
+        let need = brew * ichorVars.tonic;
+        if (!ichorActive() || spendIchor(need)){
+            w.tonic += brew;
+            w.brewing = true;
+        }
     }
 
     // Wages, loyalty, meters
@@ -1525,7 +1541,12 @@ export function drawWarriors(){
                 <button class="button is-small" style="margin-left:0.3rem" :disabled="!next().ready || !canPay(next().cost)" @click="commission()">${loc('sw_seat_buy')}</button>
             </div>
             <div v-else class="has-text-label">${loc('sw_seat_all')}</div>
-            <div>${loc('sw_handlers')}: {{ hUsed() }} / {{ hCount() }}<span v-if="tCap() > 0"> · ${loc('sw_tonic')}: {{ Math.floor(w.tonic) }} / {{ tCap() }}</span></div>
+            <div>${loc('sw_handlers')}: {{ hUsed() }} / {{ hCount() }}<span v-if="tCap() > 0"> · ${loc('sw_tonic')}: {{ Math.floor(w.tonic) }} / {{ tCap() }}<span v-if="!w.brewing && w.tonic < tCap()" class="has-text-danger"> (${loc('sw_tonic_paused')})</span></span></div>
+            <div v-if="ichorOn()" style="display:flex; flex-wrap:wrap; align-items:center; gap:0.3rem; margin-top:0.2rem;">
+                <span class="has-text-caution">${loc('resource_Ichor_name')}: {{ ichor() }}</span>
+                <button class="button is-small" :disabled="ichor() < 10" title="${loc('ichor_sell_tip',[ichorVars.price, ichorVars.trustPer100])}" @click="sell(10)">${loc('ichor_sell',[10])}</button>
+                <button class="button is-small" :disabled="ichor() < 1" title="${loc('ichor_sell_tip',[ichorVars.price, ichorVars.trustPer100])}" @click="sell(1e9)">${loc('ichor_sell_all')}</button>
+            </div>
             <div class="has-text-info">{{ total() }}</div>
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.3rem; margin-top:0.3rem;">
                 <span class="has-text-warning">${loc('sw_dir_title')}:</span>
@@ -1588,6 +1609,7 @@ export function drawWarriors(){
         <h3 class="has-text-warning" style="margin-top:1rem">${loc('sw_recruits')}
             <span class="has-text-label" style="font-size:0.85rem">${loc('sw_refresh_in')} {{ w.refresh }} ${loc('sw_days')}</span>
             <button class="button is-small" style="margin-left:0.5rem" @click="refresh()">${loc('sw_refresh')} (\${{ money(refreshCost()) }})</button>
+            <button v-if="ichorOn()" class="button is-small" style="margin-left:0.3rem" :disabled="ichor() < ${ichorVars.wake}" title="${loc('sw_wake_tip',[ichorVars.wake, ichorVars.wakeStats])}" @click="wake()">${loc('sw_wake',[ichorVars.wake])}</button>
         </h3>
         <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
             <div v-for="wr in w.pool" :key="wr.id" style="${box} border-style:dashed;">
@@ -1672,6 +1694,10 @@ export function drawWarriors(){
             hallList(){ return hall().slice(0, 15); },
             refreshCost(){ return refreshCost(); },
             refresh(){ refreshPool(true); },
+            wake(){ wakeBlood(); },
+            ichorOn(){ return ichorActive() && global.resource.Ichor.display; },
+            ichor(){ return Math.floor(ichorAmount()); },
+            sell(n){ sellIchor(n); },
             hireW(id){ hire(id); },
             rest(id){ toggleRest(id); },
             full(id){ toggleFull(id); },

@@ -28,6 +28,7 @@ Your garrison soldiers are human. Your real strength, and your real danger, are 
 - Every warrior keeps a **service record** and a chronicle of her notable moments.
 - **Retire** her with severance or **dismiss** her. Veterans who left on good terms may come back. Others may come back for revenge, or Awaken in exile.
 - **Wild Awakened Ones** roam the land and must be hunted with **Hunt the Awakened**.
+- **Pale Ichor:** slain Awakened Ones leave it behind. Brew tonics with it, use it to find stronger recruits, feed it to the Silver Crucible for science, or sell it (the people won't like that).
 - **Directives:** standing orders (rotate tired warriors, assign Handlers, a Black Card policy, auto-hire) keep a big roster running without micromanagement. Each card shows what that warrior adds to your settlement.
 - **Duels:** when an Awakened One attacks, a warrior may step in, alone or with a sister. One near her limit fights harder, but may Awaken mid-fight.
 

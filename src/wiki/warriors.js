@@ -4,7 +4,7 @@
 import { loc } from './../locale.js';
 import { sideMenu, infoBoxBuilder } from './functions.js';
 import { warriorVars, fights, perkList, temperaments, seatList, wildVars, duelVars, directiveList } from './../warriors.js';
-import { yokiVars, trustVars } from './../silverblood.js';
+import { yokiVars, trustVars, ichorVars } from './../silverblood.js';
 
 function table(rows, head){
     const cell = 'color:inherit; border-color:rgba(128,128,128,0.35); padding:0.25rem 0.5rem;';
@@ -38,6 +38,12 @@ export function warriorsPage(content){
     });
     tr.append(table(['huntWin','duelWin','duelRepel','honour','abyssKill','awaken','mercy','wildSpawn','soldierKilled'].map(k => [loc(`wiki_warriors_trust_${k}`), (trustVars[k] > 0 ? '+' : '') + trustVars[k]]),
         [loc('wiki_warriors_trust_event'), loc('wiki_warriors_trust_change')]));
+
+    section(main,'ichor',3,{
+        1: [ichorVars.perStr, ichorVars.sister, ichorVars.abyss.join(', ')],
+        2: [ichorVars.capOrg, ichorVars.capApoth, ichorVars.capCrucible],
+        3: [ichorVars.tonic, ichorVars.wake, ichorVars.wakeStats, ichorVars.crucibleUse, ichorVars.crucibleSci, ichorVars.price, ichorVars.trustPer100],
+    });
 
     let dir = section(main,'directives',1);
     dir.append(table(directiveList.map(d => [d.seat, loc(d.id === 'card' ? 'sw_dir_card_tonic_honour' : `sw_dir_${d.id}`).replace(/:.*/, ''), loc(`sw_dir_${d.id}_tip`)]),

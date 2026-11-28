@@ -18,7 +18,7 @@ import { defineGovernor, govActive, removeTask, gov_tasks } from './governor.js'
 import { bioseed } from './resets.js';
 import { loadTab } from './index.js';
 import { modRaceKeys } from './mods.js';
-import { yokiHunt, yokiHuntEffect, abyssAvailable, abyssTitle, abyssEffect, abyssHunt, yokiHuntAvailable, organizationEffect, silentHallEffect, apothecaryEffect } from './silverblood.js';
+import { yokiHunt, yokiHuntEffect, abyssAvailable, abyssTitle, abyssEffect, abyssHunt, yokiHuntAvailable, organizationEffect, silentHallEffect, apothecaryEffect, crucibleEffect } from './silverblood.js';
 
 export const actions = {
     evolution: {
@@ -2110,6 +2110,36 @@ export const actions = {
                 return {
                     d: { count: 0 },
                     p: ['apothecary','city']
+                };
+            }
+        },
+        silver_crucible: { // Expansion: Silverblood
+            id: 'city-silver_crucible',
+            title: loc('city_silver_crucible'),
+            desc: loc('city_silver_crucible_desc'),
+            category: 'science',
+            reqs: { high_tech: 3 },
+            trait: ['yoki_power'],
+            not_trait: ['cataclysm','lone_survivor'],
+            cost: {
+                Money(offset){ return costMultiplier('silver_crucible', offset, 60000, 1.32); },
+                Cement(offset){ return costMultiplier('silver_crucible', offset, 12000, 1.32); },
+                Steel(offset){ return costMultiplier('silver_crucible', offset, 8000, 1.32); }
+            },
+            effect(args){
+                return crucibleEffect(args && args.isWiki);
+            },
+            action(args){
+                if (payCosts($(this)[0])){
+                    incrementStruct('silver_crucible','city');
+                    return true;
+                }
+                return false;
+            },
+            struct(){
+                return {
+                    d: { count: 0 },
+                    p: ['silver_crucible','city']
                 };
             }
         },

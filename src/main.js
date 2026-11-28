@@ -14,7 +14,7 @@ import { asphodelResist, mechStationEffect, renderEdenic } from './edenic.js';
 import { renderTauCeti, syndicate, shipFuelUse, spacePlanetStats, genXYcoord, shipCrewSize, tpStorageMultiplier, tritonWar, sensorRange, erisWar, calcAIDrift, drawMap, tauEnabled, shipCosts, buildTPShipQueue } from './truepath.js';
 import { arpa, buildArpa, sequenceLabs } from './arpa.js';
 import { events, eventList } from './events.js';
-import { yokiTick, yokiStress, yokiStressCut, awakeningLabel, awakeningTooltip, awakeningClass, infestedTick, silentHallUpkeep, outcastStress, trustTaxMult } from './silverblood.js';
+import { yokiTick, yokiStress, yokiStressCut, awakeningLabel, awakeningTooltip, awakeningClass, infestedTick, silentHallUpkeep, outcastStress, trustTaxMult, ichorCap, crucibleTick, crucibleKnowledgeMult } from './silverblood.js';
 import { defineGovernor, govern, govActive, removeTask } from './governor.js';
 import { production, highPopAdjust, teamster, factoryBonus } from './prod.js';
 import { swissKnife } from './tech.js';
@@ -1210,7 +1210,8 @@ function fastLoop(){
         'Water','Deuterium','Neutronium','Adamantite','Infernite','Elerium','Nano_Tube','Graphene','Stanene',
         'Bolognium','Vitreloy','Orichalcum','Asphodel_Powder','Elysanite','Unobtainium','Quantium',
         'Plywood','Brick','Wrought_Iron','Sheet_Metal','Mythril','Aerogel','Nanoweave','Scarletite',
-        'Cipher','Nanite','Mana','Authority'
+        'Cipher','Nanite','Mana','Authority',
+        'Ichor' // Expansion: Silverblood
     ];
 
     breakdown.p['consume'] = {};
@@ -1535,6 +1536,7 @@ function fastLoop(){
         }
 
         silentHallUpkeep(breakdown, time_multiplier); // Expansion
+        crucibleTick(breakdown, time_multiplier); // Expansion
         breakdown.p.consume.Money[loc('trade')] = 0;
 
         // trade routes
@@ -4291,6 +4293,12 @@ function fastLoop(){
             if (global.civic.govern.type === 'technocracy'){
                 breakdown.p['Knowledge'][loc('govern_technocracy')] = govEffect.technocracy()[2] + '%';
                 delta *= 1 + (govEffect.technocracy()[2] / 100);
+            }
+
+            let crucible_mult = crucibleKnowledgeMult(); // Expansion: Silver Crucible
+            if (crucible_mult > 1){
+                breakdown.p['Knowledge'][loc('city_silver_crucible')] = ((crucible_mult - 1) * 100) + '%';
+                delta *= crucible_mult;
             }
 
             if (gene_consume > 0) {
@@ -8338,6 +8346,7 @@ function midLoop(){
         }
 
         caps[global.race.species] = 0;
+        ichorCap(caps); // Expansion
 
         breakdown.c = {};
         Object.keys(caps).forEach(function(res){

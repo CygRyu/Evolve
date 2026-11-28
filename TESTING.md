@@ -55,6 +55,17 @@ Notes:
 
 Notes:
 
+## 4d. Pale Ichor
+- [ ] After the first Organization, Pale Ichor appears in the resource list (50 storage per Organization, 100 per Apothecary, 50 per Silver Crucible).
+- [ ] Hunts, duels, Abyssal kills and repelled demon raids give Ichor. An Awakened former warrior gives more.
+- [ ] The Apothecary only brews tonics while you have Ichor (the panel shows "needs Pale Ichor" otherwise).
+- [ ] Wake the blood costs 25 Ichor and gives noticeably stronger recruits.
+- [ ] Sell 10 / Sell all give money, and Trust drops a little.
+- [ ] The Silver Crucible (after Industrialization) uses Ichor every second, and shows up in the Knowledge breakdown.
+- [ ] Is there ever enough Ichor? Too much? What did you spend most of it on? ______
+
+Notes:
+
 ## 4b. Wild Awakened Ones and duels
 - [ ] After the first Organization, and once you have 10 soldiers, wild Awakened Ones with generated names appear now and then (about every 30 minutes early on). Their strength is never above what your army can hunt.
 - [ ] Awakened Ones never kill your last 3 soldiers.
@@ -140,6 +151,7 @@ If something feels wrong, these are the numbers to change. Most are in `src/warr
 | Mercy blow | `duelVars.mercyBase/mercyWilDiv` | 20% + Will / 4 |
 | Trust effects | `trustVars` in `src/silverblood.js` | taxes +/-10%, loyalty +/-0.5/day, fees +/-20%, stats +/-5 |
 | Trust events | `trustVars` | hunt +3, duel +2, honour +2, Abyssal +5, Awakening -8, wild spawn -2, soldier killed -1 |
+| Pale Ichor | `ichorVars` in `src/silverblood.js` | strength / 5 per kill, tonic 5, wake 25, Crucible 0.02/s for +4% Knowledge, sells for $150 |
 | Garrison safety | `yokiVars.minSoldiers` | last 3 soldiers are never killed |
 | Severance | `warriorVars.sevBase/sevDiv` | wage x (10 + days served / 10) |
 | Rampage chance | `yokiVars.rampage` in `src/silverblood.js` | about 1 in 40 per second |

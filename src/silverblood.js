@@ -10,7 +10,7 @@
 import { global } from './vars.js';
 import { loc } from './locale.js';
 import { armyRating, garrisonSize, soldierDeath } from './civics.js';
-import { messageQueue } from './functions.js';
+import { messageQueue, modRes } from './functions.js';
 import { unlockAchieve, unlockFeat } from './achieve.js';
 import { planetTraits, traits } from './races.js';
 import { warriorsTick, warriorsIntercept, namedRemove, warriorsBattle, warriorsHuntMult, warriorsLossMult, warriorsCdMult, warriorsStressCut, warriorsStressAdd, namedBoss, namedDefeated, unbrokenCheck, warriorVars } from './warriors.js';
@@ -88,11 +88,14 @@ export function silentHallEffect(isWiki){
 }
 
 export function apothecaryEffect(isWiki){
-    return `<div>${loc('city_apothecary_effect',[warriorVars.tonicDays, warriorVars.tonicCut])}</div><div>${loc('city_apothecary_effect2')}</div>`;
+    let desc = `<div>${loc('city_apothecary_effect',[warriorVars.tonicDays, warriorVars.tonicCut])}</div><div>${loc('city_apothecary_effect2')}</div>`;
+    desc += `<div>${loc('plus_max_resource',[ichorVars.capApoth,loc('resource_Ichor_name')])}</div>`;
+    desc += `<div class="has-text-caution">${loc('city_apothecary_ichor',[ichorVars.tonic])}</div>`;
+    return desc;
 }
 
 export function organizationEffect(){
-    return `<div>${loc('city_organization_effect',[warriorVars.orgCalm * 100, warriorVars.orgCalmMax * 100])}</div><div>${loc('plus_max_resource',[1,loc('job_handler')])}</div>`;
+    return `<div>${loc('city_organization_effect',[warriorVars.orgCalm * 100, warriorVars.orgCalmMax * 100])}</div><div>${loc('plus_max_resource',[1,loc('job_handler')])}</div><div>${loc('plus_max_resource',[ichorVars.capOrg,loc('resource_Ichor_name')])}</div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -176,11 +179,116 @@ export function trustStatBonus(){
 
 let lastTrustDay = null;
 
+// ---------------------------------------------------------------------------
+// Pale Ichor: what is left of a slain Awakened One. Only comes from kills.
+// ---------------------------------------------------------------------------
+
+export const ichorVars = {
+    perStr: 0.2,          // Ichor per point of monster strength
+    sister: 1.5,          // more from an Awakened former warrior
+    abyss: [50, 80, 120, 160, 200],
+    raidMin: 1, raidMax: 3,
+    capOrg: 50,           // storage per Organization
+    capApoth: 100,        // per Apothecary
+    capCrucible: 50,      // per Silver Crucible
+    price: 150,           // Money per unit sold
+    trustPer100: 1,       // Trust lost per 100 sold
+    tonic: 5,             // Ichor per Stillwater Tonic brewed
+    wake: 25,             // Ichor for "Wake the blood"
+    wakeStats: 5,         // stat bonus on those recruits
+    crucibleUse: 0.02,    // Ichor per second per Silver Crucible
+    crucibleSci: 4,       // +4% Knowledge per fed Crucible
+};
+
+export function ichorActive(){
+    return yokiActive() && !!global.resource['Ichor'];
+}
+
+function ichorDrop(str, target){
+    let amount = str * ichorVars.perStr;
+    if (target && target !== 'generic' && (target.kind === 'awakened' || target.kind === 'rogue')){ amount *= ichorVars.sister; }
+    return Math.max(1, Math.round(amount));
+}
+
+export function gainIchor(amount){
+    if (!ichorActive() || !amount){ return 0; }
+    let r = global.resource.Ichor;
+    let before = r.amount;
+    r.amount = Math.min(r.max > 0 ? r.max : amount + before, before + amount);
+    r.display = true;
+    return r.amount - before;
+}
+
+export function spendIchor(amount){
+    if (!ichorActive() || global.resource.Ichor.amount < amount){ return false; }
+    global.resource.Ichor.amount -= amount;
+    return true;
+}
+
+export function ichorAmount(){
+    return ichorActive() ? global.resource.Ichor.amount : 0;
+}
+
+// Storage cap, from the caps pass in main.js.
+export function ichorCap(caps){
+    if (!yokiActive()){ caps['Ichor'] = 0; return; }
+    let c = (n) => global.city[n] ? global.city[n].count : 0;
+    caps['Ichor'] = c('organization') * ichorVars.capOrg + c('apothecary') * ichorVars.capApoth + c('silver_crucible') * ichorVars.capCrucible;
+    if (global.resource['Ichor'] && (caps['Ichor'] > 0 || global.resource.Ichor.amount > 0)){
+        global.resource.Ichor.display = true;
+    }
+}
+
+export function sellIchor(amount){
+    if (!ichorActive()){ return 0; }
+    amount = Math.floor(Math.min(amount, global.resource.Ichor.amount));
+    if (amount <= 0){ return 0; }
+    global.resource.Ichor.amount -= amount;
+    let money = amount * ichorVars.price;
+    global.resource.Money.amount = Math.min(global.resource.Money.max, global.resource.Money.amount + money);
+    trustChange(-amount / 100 * ichorVars.trustPer100);
+    messageQueue(loc('ichor_sold',[amount, money.toLocaleString()]),'info',false,['combat']);
+    return money;
+}
+
+let crucibleFed = 0;
+
+export function crucibleFunded(){
+    return crucibleFed;
+}
+
+// Fast loop: Silver Crucibles burn Ichor.
+export function crucibleTick(breakdown, time_multiplier){
+    let count = ichorActive() && global.city['silver_crucible'] ? global.city.silver_crucible.count : 0;
+    if (!count){ crucibleFed = 0; return; }
+    let per = ichorVars.crucibleUse * time_multiplier;
+    let on = Math.min(count, Math.floor(global.resource.Ichor.amount / per));
+    crucibleFed = on;
+    if (on > 0){
+        modRes('Ichor', -(on * per));
+        breakdown.p.consume.Ichor[loc('city_silver_crucible')] = -(on * ichorVars.crucibleUse);
+    }
+}
+
+export function crucibleKnowledgeMult(){
+    return 1 + crucibleFed * ichorVars.crucibleSci / 100;
+}
+
+export function crucibleEffect(isWiki){
+    let desc = `<div>${loc('city_silver_crucible_effect',[ichorVars.crucibleSci])}</div>`;
+    desc += `<div>${loc('plus_max_resource',[ichorVars.capCrucible, loc('resource_Ichor_name')])}</div>`;
+    desc += `<div class="has-text-caution">${loc('city_silver_crucible_upkeep',[ichorVars.crucibleUse])}</div>`;
+    if (!isWiki && global.city['silver_crucible'] && global.city.silver_crucible.count > crucibleFed){
+        desc += `<div class="has-text-danger">${loc('city_silver_crucible_unfed',[global.city.silver_crucible.count - crucibleFed])}</div>`;
+    }
+    return desc;
+}
+
 // Called once per game second from midLoop.
 export function yokiTick(){
     if (!yokiActive()){ return; }
     let a = yokiState();
-    ['organization','silent_hall','apothecary'].forEach(b => {
+    ['organization','silent_hall','apothecary','silver_crucible'].forEach(b => {
         if (!global.city[b]){ initStruct(actions.city[b]); }
     });
     if (a.abyss.cd > 0){ a.abyss.cd--; }
@@ -241,7 +349,8 @@ function monsterList(){
     return list;
 }
 
-function payBounty(str){
+function payBounty(str, target){
+    gainIchor(ichorDrop(str, target));
     let bounty = Math.round(str * 60 * (global.city.ptrait.includes('infested') ? 2 : 1));
     global.resource.Money.amount = Math.min(global.resource.Money.max, global.resource.Money.amount + bounty);
     global.stats['awakened_slain'] = (global.stats['awakened_slain'] || 0) + 1;
@@ -252,7 +361,7 @@ function payBounty(str){
 // A monster slain by warriors in a duel. Returns the bounty.
 function slayMonster(m){
     let a = yokiState();
-    let bounty = payBounty(m.str);
+    let bounty = payBounty(m.str, m.target);
     if (m.target === 'generic'){
         a.boss--;
         a.str = a.boss > 0 ? newStrength() : 0;
@@ -301,7 +410,7 @@ export function yokiHunt(){
         let hurt = Math.min(Math.round(Math.rand(0, Math.ceil(str / 10) + 1) * lossMult), ready - killed);
         soldierDeath(killed);
         global.civic.garrison.wounded = Math.min(wounded + hurt, global.civic.garrison.workers);
-        let bounty = payBounty(str);
+        let bounty = payBounty(str, named || 'generic');
         trustChange(trustVars.huntWin);
         if (named){
             namedDefeated();
@@ -391,6 +500,7 @@ export function demonRaid(){
         let bounty = Math.round(strength * 25);
         global.resource.Money.amount = Math.min(global.resource.Money.max, global.resource.Money.amount + bounty);
         messageQueue(loc('infested_raid_win',[hurt, bounty.toLocaleString()]),'warning',false,['combat']);
+        gainIchor(Math.rand(ichorVars.raidMin, ichorVars.raidMax + 1));
         warriorsBattle('raid', true);
     }
     else {
@@ -486,6 +596,7 @@ export function abyssHunt(){
         ab.slain++;
         ab.hp = 0;
         trustChange(trustVars.abyssKill);
+        gainIchor(ichorVars.abyss[Math.min(ab.slain, ichorVars.abyss.length) - 1]);
         global.resource.Money.amount = global.resource.Money.max;
         global.stats['abyssal_slain'] = (global.stats['abyssal_slain'] || 0) + 1;
         messageQueue(loc('city_abyss_hunt_slain',[name, killed, hurt]),'success',false,['combat']);

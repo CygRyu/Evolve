@@ -51,7 +51,8 @@ export const resource_values = {
     Codex: 0,
     Cipher: 0,
     Demonic_Essence: 0,
-    Blessed_Essence: 0
+    Blessed_Essence: 0,
+    Ichor: 0 // Expansion: Silverblood
 };
 
 export const tradeRatio = {
@@ -748,6 +749,7 @@ export function defineResources(wiki){
     loadResource('Cipher',wiki,0,1,false,false,'caution');
     loadResource('Demonic_Essence',wiki,-2,0,false,false,'caution');
     loadResource('Blessed_Essence',wiki,-2,0,false,false,'caution');
+    loadResource('Ichor',wiki,0,1,false,false,'caution'); // Expansion: Silverblood
     if (wiki){ return; }
     loadSpecialResource('Blood_Stone','caution');
     loadSpecialResource('Artifact','caution');
