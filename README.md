@@ -11,10 +11,10 @@ https://cygryu.github.io/Evolve/
 ## What's new
 
 **Silverblood, a new race**
-Humans infused with demon flesh: elite warriors who are slowly becoming the monsters they hunt. Silverblood is a humanoid race and can be picked on the evolution screen from your very first run.
+A human people with silver sleeping in their blood. In a few daughters it wakes: they become elite warriors who are slowly becoming the monsters they hunt. Silverblood is a humanoid race and can be picked on the evolution screen from your very first run.
 
 - **Demon Power:** +25% combat rating, but your warriors can Awaken.
-- **Outcast:** your citizens fear the warriors who protect them, so the army causes more stress.
+- **Outcast:** your people fear the daughters the silver wakes in. How much depends on **Trust**, which rises when warriors protect the people and falls when monsters roam or a warrior Awakens. Trust changes army stress, taxes, warrior loyalty and recruits.
 
 **Warriors of the Organization**
 Your garrison soldiers are human. Your real strength, and your real danger, are up to 8 named elite warriors in the Civics, Military tab. It works like Battle Brothers:
@@ -28,6 +28,7 @@ Your garrison soldiers are human. Your real strength, and your real danger, are 
 - Every warrior keeps a **service record** and a chronicle of her notable moments.
 - **Retire** her with severance or **dismiss** her. Veterans who left on good terms may come back. Others may come back for revenge, or Awaken in exile.
 - **Wild Awakened Ones** roam the land and must be hunted with **Hunt the Awakened**.
+- **Directives:** standing orders (rotate tired warriors, assign Handlers, a Black Card policy, auto-hire) keep a big roster running without micromanagement. Each card shows what that warrior adds to your settlement.
 - **Duels:** when an Awakened One attacks, a warrior may step in, alone or with a sister. One near her limit fights harder, but may Awaken mid-fight.
 
 **Endgame: the Abyssal Ones**

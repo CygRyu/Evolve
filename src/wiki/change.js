@@ -4,6 +4,17 @@ import { clearElement } from './../functions.js';
 export const changeList = [
     { // Fan expansion (not part of the official game)
         version: `1.4.10`,
+        revision: ` Silverblood Expansion v1.2 (part 2)`,
+        date: `11/28/2026`,
+        changes: [
+            `New lore: Silverbloods are a human people with silver sleeping in their blood. Only the few daughters in whom it wakes become warriors.`,
+            `Trust of the people (shown beside your race name) replaces the flat Outcast penalty. It changes army stress, taxes, warrior loyalty, and recruit fees and stats. It rises when warriors protect the people, and falls when monsters roam or a warrior Awakens.`,
+            `Each warrior card now shows what she adds to your settlement, and recruits show what they would add. Hover over a stat name to see what it does.`,
+            `Directives: standing orders that run your roster, one per Seat from Seat 2. Rotate, Hold when strained, Assign Handlers, a Black Card policy, and Auto-hire.`
+        ]
+    },
+    { // Fan expansion (not part of the official game)
+        version: `1.4.10`,
         revision: ` Silverblood Expansion v1.2 (part 1b)`,
         date: `11/27/2026`,
         changes: [

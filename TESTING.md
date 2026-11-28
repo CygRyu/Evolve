@@ -41,6 +41,20 @@ Notes:
 
 Notes:
 
+## 4c. Trust, contributions and Directives
+- [ ] The race header shows "Trust 50" at the start (or "Awakened: N" while monsters are loose). Its tooltip lists what Trust is doing right now.
+- [ ] Trust rises after hunts and duels, and drops when a wild Awakened One appears, a soldier is killed or a warrior Awakens. Messages appear below 25 and above 75.
+- [ ] Low Trust: army stress goes up and taxes go down (check the Money breakdown). High Trust: the opposite, and recruits are cheaper.
+- [ ] Each warrior card shows "Army +x% · Hunts +y% · …". Resting shows "adds nothing". Recruits show "Would add". Hover over a stat name for its tooltip.
+- [ ] Directives unlock one per Seat from Seat 2. They show a ✓ when on.
+- [ ] Rotate: a strained warrior rests on her own and comes back when calm. A warrior you rested yourself stays resting.
+- [ ] Assign Handlers: Handlers move to whoever is closest to her limit.
+- [ ] Black Card policy: tap to cycle. Check that each option does what it says.
+- [ ] Auto-hire fills an empty Seat without spending more than half your Money.
+- [ ] Does the roster now run itself well enough, or do you still need to click a lot?
+
+Notes:
+
 ## 4b. Wild Awakened Ones and duels
 - [ ] After the first Organization, and once you have 10 soldiers, wild Awakened Ones with generated names appear now and then (about every 30 minutes early on). Their strength is never above what your army can hunt.
 - [ ] Awakened Ones never kill your last 3 soldiers.
@@ -124,6 +138,8 @@ If something feels wrong, these are the numbers to change. Most are in `src/warr
 | Duel notice chance | `duelVars.noticeDiv` | Sense / 2 % per warrior |
 | Duel outcomes | `duelVars.repelShare/outDays`, `fights.duel` | win by strength², 60% of the rest repelled, 30% death check on loss |
 | Mercy blow | `duelVars.mercyBase/mercyWilDiv` | 20% + Will / 4 |
+| Trust effects | `trustVars` in `src/silverblood.js` | taxes +/-10%, loyalty +/-0.5/day, fees +/-20%, stats +/-5 |
+| Trust events | `trustVars` | hunt +3, duel +2, honour +2, Abyssal +5, Awakening -8, wild spawn -2, soldier killed -1 |
 | Garrison safety | `yokiVars.minSoldiers` | last 3 soldiers are never killed |
 | Severance | `warriorVars.sevBase/sevDiv` | wage x (10 + days served / 10) |
 | Rampage chance | `yokiVars.rampage` in `src/silverblood.js` | about 1 in 40 per second |

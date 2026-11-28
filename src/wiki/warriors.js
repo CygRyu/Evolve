@@ -3,8 +3,8 @@
 
 import { loc } from './../locale.js';
 import { sideMenu, infoBoxBuilder } from './functions.js';
-import { warriorVars, fights, perkList, temperaments, seatList, wildVars, duelVars } from './../warriors.js';
-import { yokiVars } from './../silverblood.js';
+import { warriorVars, fights, perkList, temperaments, seatList, wildVars, duelVars, directiveList } from './../warriors.js';
+import { yokiVars, trustVars } from './../silverblood.js';
 
 function table(rows, head){
     const cell = 'color:inherit; border-color:rgba(128,128,128,0.35); padding:0.25rem 0.5rem;';
@@ -30,6 +30,18 @@ export function warriorsPage(content){
     section(main,'overview',3,{
         1: [loc('race_silverblood'), loc('city_organization')],
     });
+
+    let tr = section(main,'trust',3,{
+        1: [trustVars.start],
+        2: [`${trustVars.taxSwing}%`, trustVars.loyaltyDay, `${trustVars.feeSwing * 100}%`, trustVars.statSwing],
+        3: [trustVars.start],
+    });
+    tr.append(table(['huntWin','duelWin','duelRepel','honour','abyssKill','awaken','mercy','wildSpawn','soldierKilled'].map(k => [loc(`wiki_warriors_trust_${k}`), (trustVars[k] > 0 ? '+' : '') + trustVars[k]]),
+        [loc('wiki_warriors_trust_event'), loc('wiki_warriors_trust_change')]));
+
+    let dir = section(main,'directives',1);
+    dir.append(table(directiveList.map(d => [d.seat, loc(d.id === 'card' ? 'sw_dir_card_tonic_honour' : `sw_dir_${d.id}`).replace(/:.*/, ''), loc(`sw_dir_${d.id}_tip`)]),
+        [loc('wiki_warriors_dir_seat'), loc('wiki_warriors_dir_name'), loc('wiki_warriors_effect')]));
 
     let seat = section(main,'seats',2,{
         1: [warriorVars.maxSlots],

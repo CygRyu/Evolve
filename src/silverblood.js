@@ -12,8 +12,8 @@ import { loc } from './locale.js';
 import { armyRating, garrisonSize, soldierDeath } from './civics.js';
 import { messageQueue } from './functions.js';
 import { unlockAchieve, unlockFeat } from './achieve.js';
-import { planetTraits } from './races.js';
-import { warriorsTick, warriorsIntercept, namedRemove, warriorsBattle, warriorsHuntMult, warriorsLossMult, warriorsCdMult, warriorsStressCut, warriorsStressAdd, namedBoss, namedDefeated, unbrokenCheck, warriorVars, stageOf } from './warriors.js';
+import { planetTraits, traits } from './races.js';
+import { warriorsTick, warriorsIntercept, namedRemove, warriorsBattle, warriorsHuntMult, warriorsLossMult, warriorsCdMult, warriorsStressCut, warriorsStressAdd, namedBoss, namedDefeated, unbrokenCheck, warriorVars } from './warriors.js';
 import { drawCity, initStruct, actions } from './actions.js';
 
 export const yokiVars = {
@@ -95,6 +95,87 @@ export function organizationEffect(){
     return `<div>${loc('city_organization_effect',[warriorVars.orgCalm * 100, warriorVars.orgCalmMax * 100])}</div><div>${loc('plus_max_resource',[1,loc('job_handler')])}</div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Trust: how the people feel about the daughters the Organization takes.
+// Replaces the flat Outcast penalty.
+// ---------------------------------------------------------------------------
+
+export const trustVars = {
+    start: 50,
+    drift: 0.01,          // per day, share of the distance back to the start value
+    monsterDay: 0.2,      // lost per day for each Awakened One at large
+    taxSwing: 10,         // taxes +/-10% at 100 / 0 Trust
+    loyaltyDay: 0.5,      // warrior loyalty per day, +/- at 100 / 0 Trust
+    feeSwing: 0.2,        // recruit fees -/+20% at 100 / 0 Trust
+    statSwing: 5,         // recruit stats +/-5 at 100 / 0 Trust
+    bands: [25, 75],      // log a message when Trust crosses these
+    // Events
+    huntWin: 3,
+    duelWin: 2,
+    duelRepel: 1,
+    honour: 2,
+    abyssKill: 5,
+    awaken: -8,
+    mercy: -4,
+    wildSpawn: -2,
+    soldierKilled: -1,
+};
+
+export function trust(){
+    let a = yokiState();
+    if (typeof a.trust !== 'number'){ a.trust = trustVars.start; }
+    return a.trust;
+}
+
+function trustBand(t){
+    return t < trustVars.bands[0] ? 0 : t >= trustVars.bands[1] ? 2 : 1;
+}
+
+export function trustChange(delta){
+    if (!yokiActive() || !delta){ return; }
+    let a = yokiState();
+    let before = trust();
+    a.trust = Math.max(0, Math.min(100, before + delta));
+    let b0 = trustBand(before), b1 = trustBand(a.trust);
+    if (b1 !== b0){
+        messageQueue(loc(`yoki_trust_band_${b1}`),b1 < b0 ? 'warning' : 'success',false,['combat']);
+    }
+}
+
+function trustDaily(){
+    let t = trust();
+    let delta = (trustVars.start - t) * trustVars.drift - monsterCount() * trustVars.monsterDay;
+    trustChange(delta);
+}
+
+// Army stress from Outcast, in %: the trait's value at 50 Trust, doubled at 0, gone at 100.
+export function outcastStress(){
+    if (!global.race['outcast']){ return 0; }
+    let base = traits.outcast.vars()[0];
+    if (!yokiActive()){ return base; }
+    return base * (100 - trust()) / 50;
+}
+
+// Multiplier on tax income.
+export function trustTaxMult(){
+    if (!yokiActive()){ return 1; }
+    return 1 + (trust() - 50) / 50 * trustVars.taxSwing / 100;
+}
+
+export function trustLoyaltyDay(){
+    return yokiActive() ? (trust() - 50) / 50 * trustVars.loyaltyDay : 0;
+}
+
+export function trustFeeMult(){
+    return yokiActive() ? 1 - (trust() - 50) / 50 * trustVars.feeSwing : 1;
+}
+
+export function trustStatBonus(){
+    return yokiActive() ? Math.round((trust() - 50) / 50 * trustVars.statSwing) : 0;
+}
+
+let lastTrustDay = null;
+
 // Called once per game second from midLoop.
 export function yokiTick(){
     if (!yokiActive()){ return; }
@@ -103,6 +184,13 @@ export function yokiTick(){
         if (!global.city[b]){ initStruct(actions.city[b]); }
     });
     if (a.abyss.cd > 0){ a.abyss.cd--; }
+    let day = global.stats.days || 0;
+    if (lastTrustDay === null){ lastTrustDay = day; }
+    if (day !== lastTrustDay){
+        let n = Math.max(0, Math.min(10, day - lastTrustDay));
+        lastTrustDay = day;
+        for (let i = 0; i < n; i++){ trustDaily(); }
+    }
     warriorsTick();
     if (global.tech['space'] && global.tech.space >= 2 && unbrokenCheck()){
         unlockAchieve('unbroken');
@@ -118,6 +206,7 @@ export function yokiTick(){
             if (res){ m.setCooldown(); }
             if (res !== 'saved'){
                 soldierDeath(1);
+                trustChange(trustVars.soldierKilled);
                 messageQueue(loc('yoki_rampage'),'danger',false,['combat']);
             }
             if (res === 'saved' && !yokiHuntAvailable()){ drawCity(); }
@@ -213,6 +302,7 @@ export function yokiHunt(){
         soldierDeath(killed);
         global.civic.garrison.wounded = Math.min(wounded + hurt, global.civic.garrison.workers);
         let bounty = payBounty(str);
+        trustChange(trustVars.huntWin);
         if (named){
             namedDefeated();
             let key = named.kind === 'rogue' ? 'sw_hunt_rogue_win' : named.kind === 'wild' ? 'sw_hunt_wild_win' : 'sw_hunt_named_win';
@@ -256,18 +346,24 @@ export function yokiHuntEffect(){
 // Text for the race header: Awakened Ones at large, or a warrior near her limit.
 export function awakeningLabel(){
     if (!yokiActive()){ return ''; }
+    // Monsters at large matter most; Trust is always in the tooltip.
     let total = monsterCount();
     if (total > 0){ return loc('yoki_label_monsters',[total]); }
-    let w = global.race['warriors'];
-    if (w && w.roster.some(wr => wr.bp && stageOf(wr) >= 2)){ return loc('yoki_label_strained'); }
-    return '';
+    return loc('yoki_label_trust',[Math.round(trust())]);
+}
+
+export function awakeningClass(){
+    if (monsterCount() > 0){ return 'has-text-danger'; }
+    let t = trust();
+    return t < trustVars.bands[0] ? 'has-text-caution' : t >= trustVars.bands[1] ? 'has-text-success' : 'has-text-warning';
 }
 
 export function awakeningTooltip(){
     if (!yokiActive()){ return ''; }
-    let tip = loc('yoki_label_tooltip');
+    let sign = v => (v >= 0 ? '+' : '') + (Math.round(v * 10) / 10);
+    let tip = loc('yoki_trust_tooltip',[Math.round(trust()), Math.round(outcastStress()), sign((trustTaxMult() - 1) * 100), sign(trustLoyaltyDay()), sign((trustFeeMult() - 1) * 100), sign(trustStatBonus())]);
     let total = monsterCount();
-    if (total > 0){ tip += ' ' + loc('yoki_boss_count',[total]); }
+    if (total > 0){ tip += ' ' + loc('yoki_boss_count',[total]) + ' ' + loc('yoki_label_tooltip'); }
     return tip;
 }
 
@@ -389,6 +485,7 @@ export function abyssHunt(){
     if (ab.hp <= 0){
         ab.slain++;
         ab.hp = 0;
+        trustChange(trustVars.abyssKill);
         global.resource.Money.amount = global.resource.Money.max;
         global.stats['abyssal_slain'] = (global.stats['abyssal_slain'] || 0) + 1;
         messageQueue(loc('city_abyss_hunt_slain',[name, killed, hurt]),'success',false,['combat']);

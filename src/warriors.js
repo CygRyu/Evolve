@@ -12,7 +12,7 @@
 import { global, sizeApproximation } from './vars.js';
 import { loc } from './locale.js';
 import { vBind, messageQueue, clearElement } from './functions.js';
-import { yokiActive, yokiState, hallsFunded, abyssVars } from './silverblood.js';
+import { yokiActive, yokiState, hallsFunded, abyssVars, trustChange, trustVars, trustFeeMult, trustStatBonus, trustLoyaltyDay } from './silverblood.js';
 import { traits } from './races.js';
 import { armyRating, garrisonSize } from './civics.js';
 
@@ -213,6 +213,7 @@ export function warriorState(){
     if (w.tonic === undefined){ w.tonic = 0; }
     if (w.woke === undefined){ w.woke = 0; }
     if (w.wildSlain === undefined){ w.wildSlain = 0; }
+    if (!w.dir){ w.dir = { rotate: false, hold: false, handlers: false, card: 'ask', hire: false }; }
     if (w.msg !== undefined){ delete w.msg; }
     w.roster.forEach(wr => {
         fixWarrior(wr);
@@ -348,14 +349,15 @@ function feeFor(stats){
     let sum = warriorVars.stats.reduce((t, s) => t + stats[s], 0);
     let q = sum / 250;
     let base = Math.max(warriorVars.feeMin, (global.resource.Money.max || 0) * warriorVars.feeMoneyPct);
-    return Math.round(base * q * q);
+    return Math.round(base * q * q * trustFeeMult());
 }
 
 export function makeWarrior(){
     let w = warriorState();
     let stats = {}, growth = {};
+    let bonus = trustStatBonus();
     warriorVars.stats.forEach(s => {
-        stats[s] = rollStat();
+        stats[s] = clamp(rollStat() + bonus, 1, 100);
         growth[s] = rand(20, 70);
     });
     let perks = rollPerks();
@@ -556,7 +558,7 @@ export function hire(id){
         wr.fee = offer.fee;
         wr.status = 'active'; wr.cd = 0; wr.unpaid = 0;
         wr.fp = false; wr.hd = false; wr.card = false;
-        wr.ws = 0; wr.out = 0; wr.hold = false;
+        wr.ws = 0; wr.out = 0; wr.hold = false; wr.auto = false;
         chron(wr, 'sw_ch_return', [away]);
         messageQueue(loc('sw_returned',[wr.name, rankOf(wr)]),'success',false,['combat']);
     }
@@ -585,8 +587,94 @@ export function toggleRest(id){
         wr.fp = false;
         wr.rec.rn++;
     }
+    wr.auto = false;
     wr.cd = warriorVars.restCooldown;
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// Directives: standing orders that run the roster for you. One unlocks per Seat.
+// ---------------------------------------------------------------------------
+
+export const directiveList = [
+    { id: 'rotate',   seat: 2 },  // rest at Strained, return when calm
+    { id: 'hold',     seat: 3 },  // hold back from duels while Strained
+    { id: 'handlers', seat: 4 },  // Handlers go to whoever is closest to her limit
+    { id: 'card',     seat: 5 },  // Black Card policy
+    { id: 'hire',     seat: 6 },  // hire the best affordable recruit when a Seat is free
+];
+export const cardPolicies = ['ask', 'tonic', 'tonic_honour', 'honour'];
+export const hireShare = 0.5;     // auto-hire spends at most half your Money on one fee
+
+export function directiveOn(id){
+    let w = global.race['warriors'];
+    if (!w || !w.dir){ return false; }
+    let d = directiveList.find(x => x.id === id);
+    if (!d || seats() < d.seat){ return false; }
+    return id === 'card' ? w.dir.card !== 'ask' : !!w.dir[id];
+}
+
+export function toggleDirective(id){
+    let w = warriorState();
+    let d = directiveList.find(x => x.id === id);
+    if (!d || seats() < d.seat){ return false; }
+    if (id === 'card'){
+        w.dir.card = cardPolicies[(cardPolicies.indexOf(w.dir.card) + 1) % cardPolicies.length];
+    }
+    else {
+        w.dir[id] = !w.dir[id];
+    }
+    return true;
+}
+
+function heldBack(wr){
+    return wr.hold || (directiveOn('hold') && stageOf(wr) >= 2);
+}
+
+function directiveTick(w){
+    if (directiveOn('rotate')){
+        w.roster.forEach(wr => {
+            if (wr.cd > 0){ return; }
+            if (wr.status === 'active' && stageOf(wr) >= 2){
+                wr.status = 'resting';
+                wr.fp = false;
+                wr.rec.rn++;
+                wr.auto = true;
+                wr.cd = warriorVars.restCooldown;
+                messageQueue(loc('sw_dir_rested',[wr.name]),'info',false,['combat']);
+            }
+            else if (wr.status === 'resting' && wr.auto && !wr.card && stageOf(wr) === 0 && (wr.meter <= floorOf(wr) + 0.5 || wr.meter <= wr.bp * 0.3)){
+                wr.status = 'active';
+                wr.auto = false;
+                wr.cd = warriorVars.restCooldown;
+                messageQueue(loc('sw_dir_returned',[wr.name]),'info',false,['combat']);
+            }
+        });
+    }
+    if (directiveOn('handlers')){
+        let n = handlerCount();
+        let want = w.roster.slice().filter(wr => wr.meter > 0).sort((a, b) => b.meter / b.bp - a.meter / a.bp).slice(0, n).map(wr => wr.id);
+        w.roster.forEach(wr => {
+            let on = want.includes(wr.id);
+            if (wr.hd !== on){ wr.hd = on; }
+        });
+    }
+    if (directiveOn('card')){
+        w.roster.filter(wr => wr.card).forEach(wr => {
+            let p = w.dir.card;
+            if ((p === 'tonic' || p === 'tonic_honour') && w.tonic >= 1){ blackCard(wr.id, 'tonic'); }
+            else if (p === 'tonic_honour' || p === 'honour'){ blackCard(wr.id, 'honour'); }
+        });
+    }
+}
+
+function autoHire(w){
+    if (!directiveOn('hire') || w.roster.length >= seats()){ return; }
+    let budget = global.resource.Money.amount * hireShare;
+    let pick = w.pool.filter(x => x.fee <= budget).sort((a, b) => rankOf(a) - rankOf(b))[0];
+    if (pick && hire(pick.id)){
+        messageQueue(loc('sw_dir_hired',[pick.name]),'info',false,['combat']);
+    }
 }
 
 export function toggleFull(id){
@@ -648,6 +736,7 @@ export function blackCard(id, choice){
             removeFromRoster(wr);
             chron(wr, 'sw_ch_honoured');
             addHall(wr, 'honoured');
+            trustChange(trustVars.honour);
             w.roster.forEach(o => changeLoyalty(o, warriorVars.cardLoyalty));
             messageQueue(loc('sw_card_honoured',[wr.name]),'special',false,['combat']);
             return true;
@@ -807,6 +896,7 @@ function exileTick(w){
             w.woke++;
             chron(v, 'sw_ch_exile_awakened', [away]);
             addHall(v, 'awakened_exile');
+            trustChange(trustVars.awaken);
             w.named.push({ id: v.id, name: v.name, str: bossStrength(v, 1), kind: 'awakened', former: formerOf(v) });
             w.grudges = w.grudges.filter(g => g.id !== v.id);
             messageQueue(loc('sw_exile_awakened',[v.name, away]),'danger',false,['combat']);
@@ -879,6 +969,7 @@ export function spawnWild(){
     let str = Math.round(Math.max(wildVars.strFloor, Math.min(eraStr, armyStr)));
     let b = { name: wildName(), str, kind: 'wild' };
     w.named.push(b);
+    trustChange(trustVars.wildSpawn);
     messageQueue(loc('sw_wild_spawn',[b.name]),'danger',false,['combat']);
     return b;
 }
@@ -925,6 +1016,7 @@ function awaken(wr){
     let w = warriorState();
     removeFromRoster(wr);
     w.woke++;
+    trustChange(trustVars.awaken);
     chron(wr, 'sw_ch_awakened');
     w.named.push({ id: wr.id, name: wr.name, str: bossStrength(wr, 1), kind: 'awakened', former: formerOf(wr) });
     addHall(wr, 'awakened');
@@ -954,6 +1046,7 @@ export function warriorsTick(){
     if (seats() > 0 && w.pool.length === 0 && w.refresh <= 0){
         refreshPool(false);
     }
+    directiveTick(w);
     let now = today();
     if (now !== w.lastDay){
         let n = Math.max(0, Math.min(10, now - w.lastDay));
@@ -965,6 +1058,7 @@ export function warriorsTick(){
 function dailyTick(w){
     if (w.refresh > 0){ w.refresh--; }
     if (w.refresh <= 0 && seats() > 0){ refreshPool(false); }
+    autoHire(w);
 
     // Stillwater Tonic
     let cap = tonicCap();
@@ -981,6 +1075,7 @@ function dailyTick(w){
             wr.rec.wg += wr.wage;
             wr.unpaid = 0;
             changeLoyalty(wr, 0.3);
+            changeLoyalty(wr, trustLoyaltyDay());
         }
         else {
             wr.unpaid++;
@@ -1176,7 +1271,7 @@ export function duelTeam(){
     active().forEach(wr => {
         if (Math.rand(0, 10000) >= wr.stats.sns / duelVars.noticeDiv * 100){ return; }
         let charged = false;
-        if (wr.hold){
+        if (heldBack(wr)){
             let ignore = (wr.perks.includes('hot_headed') ? duelVars.hotIgnore : 0) + (wr.temper === 'volatile' ? duelVars.volatileIgnore : 0);
             if (Math.rand(0, 100) >= ignore){ return; }
             charged = true;
@@ -1221,6 +1316,7 @@ export function warriorsIntercept(m, slay){
             w.woke++;
             chron(wr, 'sw_ch_mercy_victim', [partner.name]);
             addHall(wr, 'mercy');
+            trustChange(trustVars.mercy);
             comradeLost(wr);
             moraleHit(2, wr.id);
             partner.meter += duelVars.mercyMeter;
@@ -1250,6 +1346,7 @@ export function warriorsIntercept(m, slay){
         chron(blow, 'sw_ch_duel_blow', [name]);
         let bounty = slay();
         messageQueue(loc('sw_duel_win',[names, name, bounty.toLocaleString()]),'success',false,['combat']);
+        trustChange(trustVars.duelWin);
         return 'saved';
     }
     if (roll < chance + (100 - chance) * duelVars.repelShare){
@@ -1262,6 +1359,7 @@ export function warriorsIntercept(m, slay){
             chron(wr, 'sw_ch_duel_repel', [name]);
         });
         messageQueue(loc('sw_duel_repel',[names, name, duelVars.outDays]),'warning',false,['combat']);
+        trustChange(trustVars.duelRepel);
         return 'saved';
     }
     fighters.forEach(wr => {
@@ -1339,6 +1437,58 @@ export function recordHtml(src, isHall){
 // UI (Civics → Military)
 // ---------------------------------------------------------------------------
 
+// What one warrior adds to the settlement, as display text. asRecruit: as if she were hired and active.
+function pct(v){ return (Math.round(v * 10) / 10).toLocaleString(); }
+
+export function contribution(wr){
+    let p = pw(wr);
+    let c = {
+        army: might(wr) * p / warriorVars.armyDivisor * 100,
+        hunt: (wr.stats.sns * p / warriorVars.senseDivisor + (wr.perks.includes('quick_draw') ? 0.1 * p : 0)) * 100,
+        stress: wr.stats.wil * p / warriorVars.willDivisor * 100,
+        abyss: wr.stats.spd * p / warriorVars.speedCdCut * 100,
+        losses: wr.perks.includes('defensive') ? 25 * p : 0,
+        duel: Math.round(duelPower(wr)),
+        notice: wr.stats.sns / duelVars.noticeDiv,
+        meter: meterMult(wr),
+        defy: defyChance(wr),
+        haunted: wr.perks.includes('haunted'),
+    };
+    return c;
+}
+
+function contribLine(wr, prefix){
+    let c = contribution(wr);
+    let parts = [
+        loc('sw_c_army',[pct(c.army)]),
+        loc('sw_c_hunt',[pct(c.hunt)]),
+        loc('sw_c_stress',[pct(c.stress)]),
+        loc('sw_c_abyss',[pct(c.abyss)]),
+    ];
+    if (c.losses > 0){ parts.push(loc('sw_c_losses',[pct(c.losses)])); }
+    if (c.haunted){ parts.push(loc('sw_c_haunted')); }
+    return (prefix ? prefix + ' ' : '') + parts.join(' · ');
+}
+
+function riskLine(wr){
+    let c = contribution(wr);
+    let duel = heldBack(wr) ? loc('sw_c_duel_held',[c.duel]) : loc('sw_c_duel',[c.duel, pct(c.notice)]);
+    return [duel, loc('sw_c_meter',[(Math.round(c.meter * 100) / 100).toLocaleString()]), loc('sw_c_defy',[pct(c.defy)])].join(' · ');
+}
+
+function rosterLine(){
+    let a = active();
+    if (!a.length){ return loc('sw_c_total_none'); }
+    let army = warriorsArmyBonus() * 100;
+    let hunt = (warriorsHuntMult() - 1) * 100;
+    let stress = warriorsStressCut() * 100;
+    let abyss = (1 - warriorsCdMult()) * 100;
+    let parts = [loc('sw_c_army',[pct(army)]), loc('sw_c_hunt',[pct(hunt)]), loc('sw_c_stress',[pct(stress)]), loc('sw_c_abyss',[pct(abyss)])];
+    let loss = (1 - warriorsLossMult()) * 100;
+    if (loss > 0){ parts.push(loc('sw_c_losses',[pct(loss)])); }
+    return loc('sw_c_total',[a.length]) + ' ' + parts.join(' · ');
+}
+
 function costText(cost){
     let parts = Object.keys(cost).map(r => r === 'Money' ? `$${sizeApproximation(cost[r], 1)}` : `${sizeApproximation(cost[r], 1)} ${global.resource[r] ? global.resource[r].name : r}`);
     return parts.length ? parts.join(', ') : loc('sw_seat_free');
@@ -1355,7 +1505,7 @@ export function drawWarriors(){
 
     let statRow = (src) => warriorVars.stats.map(s => `
         <div style="display:flex; align-items:center; gap:0.4rem; font-size:0.85rem;">
-            <span style="width:4.5rem" class="has-text-label">${loc(`sw_stat_${s}`)}</span>
+            <span style="width:4.5rem; cursor:help" class="has-text-label" title="${loc(`sw_stat_${s}_tip`)}">${loc(`sw_stat_${s}`)}</span>
             <span style="flex:1; height:0.5rem; background:rgba(128,128,128,0.25); border-radius:2px;"><span :style="{display:'block', height:'100%', width: ${src}.stats.${s} + '%', background:'currentColor'}" class="has-text-info"></span></span>
             <span style="width:2rem; text-align:right">{{ ${src}.stats.${s} }}</span>
         </div>`).join('');
@@ -1376,6 +1526,12 @@ export function drawWarriors(){
             </div>
             <div v-else class="has-text-label">${loc('sw_seat_all')}</div>
             <div>${loc('sw_handlers')}: {{ hUsed() }} / {{ hCount() }}<span v-if="tCap() > 0"> · ${loc('sw_tonic')}: {{ Math.floor(w.tonic) }} / {{ tCap() }}</span></div>
+            <div class="has-text-info">{{ total() }}</div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.3rem; margin-top:0.3rem;">
+                <span class="has-text-warning">${loc('sw_dir_title')}:</span>
+                <button v-for="d in dirs()" :key="d.id" class="button is-small" :class="dirOn(d.id) ? 'has-text-success' : 'has-text-label'" :style="dirOn(d.id) ? 'border-color: currentColor' : ''" :title="dirTip(d.id)" @click="dirToggle(d.id)">{{ (dirOn(d.id) ? '✓ ' : '') + dirName(d.id) }}</button>
+                <span v-if="dirNext()" class="has-text-label">{{ dirNext() }}</span>
+            </div>
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
@@ -1393,6 +1549,11 @@ export function drawWarriors(){
                 </div>
                 ${statRow('wr')}
                 <div>${perkChips('wr')}</div>
+                <div style="font-size:0.8rem; margin:0.2rem 0;">
+                    <div v-if="wr.status === 'active' && !(wr.out > 0)" class="has-text-info">{{ contrib(wr) }}</div>
+                    <div v-else class="has-text-caution">${loc('sw_c_none')}</div>
+                    <div class="has-text-label">{{ risk(wr) }}</div>
+                </div>
                 <div style="font-size:0.85rem">${loc('sw_loyalty')}: <span :class="loyClass(wr)">{{ Math.round(wr.loyalty) }} ({{ mood(wr) }})</span></div>
                 <div style="font-size:0.85rem">${loc('sw_meter')}: <span :class="meterClass(wr)">{{ Math.floor(wr.meter) }}</span>
                     <span v-if="stage(wr) > 0" :class="meterClass(wr)"> · {{ warnText(wr) }}</span>
@@ -1438,6 +1599,7 @@ export function drawWarriors(){
                 <div style="font-size:0.85rem">{{ temperName(wr.temper) }} · ${loc('sw_potential')} {{ pot(wr) }}</div>
                 ${statRow('wr')}
                 <div>${perkChips('wr')}</div>
+                <div style="font-size:0.8rem; margin:0.2rem 0;" class="has-text-info">{{ wouldAdd(wr) }}</div>
                 <div style="font-size:0.85rem">${loc('sw_fee')}: \${{ money(wr.fee) }} · ${loc('sw_wage')}: \${{ money(wage(wr)) }} ${loc('sw_per_day')}</div>
                 <div style="margin-top:0.4rem; display:flex; gap:0.3rem;">
                     <button class="button is-small" :disabled="w.roster.length >= seats() || !afford(wr.fee)" @click="hireW(wr.id)">${loc('sw_hire')}</button>
@@ -1468,6 +1630,16 @@ export function drawWarriors(){
         methods: {
             unlocked(){ return yokiActive() && (seats() > 0 || orgCount() > 0); },
             seats(){ return seats(); },
+            total(){ return rosterLine(); },
+            contrib(wr){ return contribLine(wr); },
+            wouldAdd(wr){ return contribLine(wr, loc('sw_c_would')); },
+            risk(wr){ return riskLine(wr); },
+            dirs(){ return directiveList.filter(d => seats() >= d.seat); },
+            dirOn(id){ return directiveOn(id); },
+            dirName(id){ return id === 'card' ? loc(`sw_dir_card_${w.dir.card}`) : loc(`sw_dir_${id}`); },
+            dirTip(id){ return loc(`sw_dir_${id}_tip`); },
+            dirToggle(id){ toggleDirective(id); },
+            dirNext(){ let d = directiveList.find(x => seats() < x.seat); return d ? loc('sw_dir_next',[d.seat]) : ''; },
             next(){ return nextSeat(); },
             seatReq(r){ return loc(`sw_seat_req_${r}`); },
             seatCost(c){ return costText(c); },

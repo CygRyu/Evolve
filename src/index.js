@@ -978,7 +978,7 @@ export function index(){
             <h2 class="is-sr-only">Race Info</h2>
             <div class="name">{{ name() }}</div>
             <div class="morale-contain"><span id="morale" v-show="city.morale.current" class="morale">${loc('morale')} <span class="has-text-warning">{{ city.morale.current | mRound }}%</span></div>
-            <div class="awakening" v-show="awake()"><span class="has-text-danger" :title="awakeTip()">{{ awake() }}</span></div>
+            <div class="awakening" v-show="awake()"><span :class="awakeClass()" :title="awakeTip()">{{ awake() }}</span></div>
             <div class="power"><span id="powerStatus" class="has-text-warning" v-show="city.powered"><span>MW</span> <span id="powerMeter" class="meter">{{ city.power | replicate | approx }}</span></span></div>
         </div>
         <div id="sideQueue">
