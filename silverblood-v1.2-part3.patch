@@ -1,0 +1,607 @@
+From 6ee2c2589cd6ceeb7c7e3d14b94f0c385bd2728e Mon Sep 17 00:00:00 2001
+From: Evolve Expansion <expansion@example.com>
+Date: Sun, 29 Nov 2026 03:58:36 +0700
+Subject: [PATCH] Silverblood v1.2 part 3: Pale Ichor
+
+- New resource Pale Ichor (Silverblood only, not tradable or buyable).
+  Dropped by slain Awakened Ones: strength x 0.2, x1.5 for former
+  warriors; Abyssal Ones 50-200; repelled demon raids 1-3
+- Storage: 50 per Organization, 100 per Apothecary, 50 per Crucible
+- Stillwater Tonic costs 5 Ichor to brew; brewing pauses without it
+- "Wake the blood": 25 Ichor for a recruit pool with +5 stats
+- Sell from the warrior panel for $150 each; Trust -1 per 100 sold
+- New building Silver Crucible (Industrialization): burns 0.02 Ichor/s
+  for +4% Knowledge each
+- Upstream hooks: resource definition, resList, caps, Knowledge
+  multiplier, fast-loop upkeep (all marked // Expansion)
+
+Wiki section, structure note, changelog, README and TESTING.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016HmsZPiTBCQAJJigd9ht6e
+---
+ README.md              |   1 +
+ TESTING.md             |  12 ++++
+ src/actions.js         |  32 ++++++++++-
+ src/main.js            |  13 ++++-
+ src/resources.js       |   4 +-
+ src/silverblood.js     | 125 ++++++++++++++++++++++++++++++++++++++---
+ src/warriors.js        |  40 ++++++++++---
+ src/wiki/change.js     |  12 ++++
+ src/wiki/structures.js |   1 +
+ src/wiki/warriors.js   |   8 ++-
+ strings/strings.json   |  23 +++++++-
+ 11 files changed, 251 insertions(+), 20 deletions(-)
+
+diff --git a/README.md b/README.md
+index 4fec3eae..daaeee91 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,7 @@ Your garrison soldiers are human. Your real strength, and your real danger, are
+ - Every warrior keeps a **service record** and a chronicle of her notable moments.
+ - **Retire** her with severance or **dismiss** her. Veterans who left on good terms may come back. Others may come back for revenge, or Awaken in exile.
+ - **Wild Awakened Ones** roam the land and must be hunted with **Hunt the Awakened**.
++- **Pale Ichor:** slain Awakened Ones leave it behind. Brew tonics with it, use it to find stronger recruits, feed it to the Silver Crucible for science, or sell it (the people won't like that).
+ - **Directives:** standing orders (rotate tired warriors, assign Handlers, a Black Card policy, auto-hire) keep a big roster running without micromanagement. Each card shows what that warrior adds to your settlement.
+ - **Duels:** when an Awakened One attacks, a warrior may step in, alone or with a sister. One near her limit fights harder, but may Awaken mid-fight.
+ 
+diff --git a/TESTING.md b/TESTING.md
+index e356b607..2e25a7f1 100644
+--- a/TESTING.md
++++ b/TESTING.md
+@@ -55,6 +55,17 @@ Notes:
+ 
+ Notes:
+ 
++## 4d. Pale Ichor
++- [ ] After the first Organization, Pale Ichor appears in the resource list (50 storage per Organization, 100 per Apothecary, 50 per Silver Crucible).
++- [ ] Hunts, duels, Abyssal kills and repelled demon raids give Ichor. An Awakened former warrior gives more.
++- [ ] The Apothecary only brews tonics while you have Ichor (the panel shows "needs Pale Ichor" otherwise).
++- [ ] Wake the blood costs 25 Ichor and gives noticeably stronger recruits.
++- [ ] Sell 10 / Sell all give money, and Trust drops a little.
++- [ ] The Silver Crucible (after Industrialization) uses Ichor every second, and shows up in the Knowledge breakdown.
++- [ ] Is there ever enough Ichor? Too much? What did you spend most of it on? ______
++
++Notes:
++
+ ## 4b. Wild Awakened Ones and duels
+ - [ ] After the first Organization, and once you have 10 soldiers, wild Awakened Ones with generated names appear now and then (about every 30 minutes early on). Their strength is never above what your army can hunt.
+ - [ ] Awakened Ones never kill your last 3 soldiers.
+@@ -140,6 +151,7 @@ If something feels wrong, these are the numbers to change. Most are in `src/warr
+ | Mercy blow | `duelVars.mercyBase/mercyWilDiv` | 20% + Will / 4 |
+ | Trust effects | `trustVars` in `src/silverblood.js` | taxes +/-10%, loyalty +/-0.5/day, fees +/-20%, stats +/-5 |
+ | Trust events | `trustVars` | hunt +3, duel +2, honour +2, Abyssal +5, Awakening -8, wild spawn -2, soldier killed -1 |
++| Pale Ichor | `ichorVars` in `src/silverblood.js` | strength / 5 per kill, tonic 5, wake 25, Crucible 0.02/s for +4% Knowledge, sells for $150 |
+ | Garrison safety | `yokiVars.minSoldiers` | last 3 soldiers are never killed |
+ | Severance | `warriorVars.sevBase/sevDiv` | wage x (10 + days served / 10) |
+ | Rampage chance | `yokiVars.rampage` in `src/silverblood.js` | about 1 in 40 per second |
+diff --git a/src/actions.js b/src/actions.js
+index c07aaa2e..5cb83d5a 100644
+--- a/src/actions.js
++++ b/src/actions.js
+@@ -18,7 +18,7 @@ import { defineGovernor, govActive, removeTask, gov_tasks } from './governor.js'
+ import { bioseed } from './resets.js';
+ import { loadTab } from './index.js';
+ import { modRaceKeys } from './mods.js';
+-import { yokiHunt, yokiHuntEffect, abyssAvailable, abyssTitle, abyssEffect, abyssHunt, yokiHuntAvailable, organizationEffect, silentHallEffect, apothecaryEffect } from './silverblood.js';
++import { yokiHunt, yokiHuntEffect, abyssAvailable, abyssTitle, abyssEffect, abyssHunt, yokiHuntAvailable, organizationEffect, silentHallEffect, apothecaryEffect, crucibleEffect } from './silverblood.js';
+ 
+ export const actions = {
+     evolution: {
+@@ -2113,6 +2113,36 @@ export const actions = {
+                 };
+             }
+         },
++        silver_crucible: { // Expansion: Silverblood
++            id: 'city-silver_crucible',
++            title: loc('city_silver_crucible'),
++            desc: loc('city_silver_crucible_desc'),
++            category: 'science',
++            reqs: { high_tech: 3 },
++            trait: ['yoki_power'],
++            not_trait: ['cataclysm','lone_survivor'],
++            cost: {
++                Money(offset){ return costMultiplier('silver_crucible', offset, 60000, 1.32); },
++                Cement(offset){ return costMultiplier('silver_crucible', offset, 12000, 1.32); },
++                Steel(offset){ return costMultiplier('silver_crucible', offset, 8000, 1.32); }
++            },
++            effect(args){
++                return crucibleEffect(args && args.isWiki);
++            },
++            action(args){
++                if (payCosts($(this)[0])){
++                    incrementStruct('silver_crucible','city');
++                    return true;
++                }
++                return false;
++            },
++            struct(){
++                return {
++                    d: { count: 0 },
++                    p: ['silver_crucible','city']
++                };
++            }
++        },
+         hunt_awakened: { // Expansion: Silverblood
+             id: 'city-hunt_awakened',
+             title: loc('city_hunt_awakened'),
+diff --git a/src/main.js b/src/main.js
+index 217621af..22da4585 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -14,7 +14,7 @@ import { asphodelResist, mechStationEffect, renderEdenic } from './edenic.js';
+ import { renderTauCeti, syndicate, shipFuelUse, spacePlanetStats, genXYcoord, shipCrewSize, tpStorageMultiplier, tritonWar, sensorRange, erisWar, calcAIDrift, drawMap, tauEnabled, shipCosts, buildTPShipQueue } from './truepath.js';
+ import { arpa, buildArpa, sequenceLabs } from './arpa.js';
+ import { events, eventList } from './events.js';
+-import { yokiTick, yokiStress, yokiStressCut, awakeningLabel, awakeningTooltip, awakeningClass, infestedTick, silentHallUpkeep, outcastStress, trustTaxMult } from './silverblood.js';
++import { yokiTick, yokiStress, yokiStressCut, awakeningLabel, awakeningTooltip, awakeningClass, infestedTick, silentHallUpkeep, outcastStress, trustTaxMult, ichorCap, crucibleTick, crucibleKnowledgeMult } from './silverblood.js';
+ import { defineGovernor, govern, govActive, removeTask } from './governor.js';
+ import { production, highPopAdjust, teamster, factoryBonus } from './prod.js';
+ import { swissKnife } from './tech.js';
+@@ -1210,7 +1210,8 @@ function fastLoop(){
+         'Water','Deuterium','Neutronium','Adamantite','Infernite','Elerium','Nano_Tube','Graphene','Stanene',
+         'Bolognium','Vitreloy','Orichalcum','Asphodel_Powder','Elysanite','Unobtainium','Quantium',
+         'Plywood','Brick','Wrought_Iron','Sheet_Metal','Mythril','Aerogel','Nanoweave','Scarletite',
+-        'Cipher','Nanite','Mana','Authority'
++        'Cipher','Nanite','Mana','Authority',
++        'Ichor' // Expansion: Silverblood
+     ];
+ 
+     breakdown.p['consume'] = {};
+@@ -1535,6 +1536,7 @@ function fastLoop(){
+         }
+ 
+         silentHallUpkeep(breakdown, time_multiplier); // Expansion
++        crucibleTick(breakdown, time_multiplier); // Expansion
+         breakdown.p.consume.Money[loc('trade')] = 0;
+ 
+         // trade routes
+@@ -4293,6 +4295,12 @@ function fastLoop(){
+                 delta *= 1 + (govEffect.technocracy()[2] / 100);
+             }
+ 
++            let crucible_mult = crucibleKnowledgeMult(); // Expansion: Silver Crucible
++            if (crucible_mult > 1){
++                breakdown.p['Knowledge'][loc('city_silver_crucible')] = ((crucible_mult - 1) * 100) + '%';
++                delta *= crucible_mult;
++            }
++
+             if (gene_consume > 0) {
+                 delta -= gene_consume;
+                 breakdown.p.consume.Knowledge[loc('genome_bd')] = -(gene_consume);
+@@ -8338,6 +8346,7 @@ function midLoop(){
+         }
+ 
+         caps[global.race.species] = 0;
++        ichorCap(caps); // Expansion
+ 
+         breakdown.c = {};
+         Object.keys(caps).forEach(function(res){
+diff --git a/src/resources.js b/src/resources.js
+index cbb6c9bd..a0370218 100644
+--- a/src/resources.js
++++ b/src/resources.js
+@@ -51,7 +51,8 @@ export const resource_values = {
+     Codex: 0,
+     Cipher: 0,
+     Demonic_Essence: 0,
+-    Blessed_Essence: 0
++    Blessed_Essence: 0,
++    Ichor: 0 // Expansion: Silverblood
+ };
+ 
+ export const tradeRatio = {
+@@ -748,6 +749,7 @@ export function defineResources(wiki){
+     loadResource('Cipher',wiki,0,1,false,false,'caution');
+     loadResource('Demonic_Essence',wiki,-2,0,false,false,'caution');
+     loadResource('Blessed_Essence',wiki,-2,0,false,false,'caution');
++    loadResource('Ichor',wiki,0,1,false,false,'caution'); // Expansion: Silverblood
+     if (wiki){ return; }
+     loadSpecialResource('Blood_Stone','caution');
+     loadSpecialResource('Artifact','caution');
+diff --git a/src/silverblood.js b/src/silverblood.js
+index 93b4cd35..5fc4d850 100644
+--- a/src/silverblood.js
++++ b/src/silverblood.js
+@@ -10,7 +10,7 @@
+ import { global } from './vars.js';
+ import { loc } from './locale.js';
+ import { armyRating, garrisonSize, soldierDeath } from './civics.js';
+-import { messageQueue } from './functions.js';
++import { messageQueue, modRes } from './functions.js';
+ import { unlockAchieve, unlockFeat } from './achieve.js';
+ import { planetTraits, traits } from './races.js';
+ import { warriorsTick, warriorsIntercept, namedRemove, warriorsBattle, warriorsHuntMult, warriorsLossMult, warriorsCdMult, warriorsStressCut, warriorsStressAdd, namedBoss, namedDefeated, unbrokenCheck, warriorVars } from './warriors.js';
+@@ -88,11 +88,14 @@ export function silentHallEffect(isWiki){
+ }
+ 
+ export function apothecaryEffect(isWiki){
+-    return `<div>${loc('city_apothecary_effect',[warriorVars.tonicDays, warriorVars.tonicCut])}</div><div>${loc('city_apothecary_effect2')}</div>`;
++    let desc = `<div>${loc('city_apothecary_effect',[warriorVars.tonicDays, warriorVars.tonicCut])}</div><div>${loc('city_apothecary_effect2')}</div>`;
++    desc += `<div>${loc('plus_max_resource',[ichorVars.capApoth,loc('resource_Ichor_name')])}</div>`;
++    desc += `<div class="has-text-caution">${loc('city_apothecary_ichor',[ichorVars.tonic])}</div>`;
++    return desc;
+ }
+ 
+ export function organizationEffect(){
+-    return `<div>${loc('city_organization_effect',[warriorVars.orgCalm * 100, warriorVars.orgCalmMax * 100])}</div><div>${loc('plus_max_resource',[1,loc('job_handler')])}</div>`;
++    return `<div>${loc('city_organization_effect',[warriorVars.orgCalm * 100, warriorVars.orgCalmMax * 100])}</div><div>${loc('plus_max_resource',[1,loc('job_handler')])}</div><div>${loc('plus_max_resource',[ichorVars.capOrg,loc('resource_Ichor_name')])}</div>`;
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -176,11 +179,116 @@ export function trustStatBonus(){
+ 
+ let lastTrustDay = null;
+ 
++// ---------------------------------------------------------------------------
++// Pale Ichor: what is left of a slain Awakened One. Only comes from kills.
++// ---------------------------------------------------------------------------
++
++export const ichorVars = {
++    perStr: 0.2,          // Ichor per point of monster strength
++    sister: 1.5,          // more from an Awakened former warrior
++    abyss: [50, 80, 120, 160, 200],
++    raidMin: 1, raidMax: 3,
++    capOrg: 50,           // storage per Organization
++    capApoth: 100,        // per Apothecary
++    capCrucible: 50,      // per Silver Crucible
++    price: 150,           // Money per unit sold
++    trustPer100: 1,       // Trust lost per 100 sold
++    tonic: 5,             // Ichor per Stillwater Tonic brewed
++    wake: 25,             // Ichor for "Wake the blood"
++    wakeStats: 5,         // stat bonus on those recruits
++    crucibleUse: 0.02,    // Ichor per second per Silver Crucible
++    crucibleSci: 4,       // +4% Knowledge per fed Crucible
++};
++
++export function ichorActive(){
++    return yokiActive() && !!global.resource['Ichor'];
++}
++
++function ichorDrop(str, target){
++    let amount = str * ichorVars.perStr;
++    if (target && target !== 'generic' && (target.kind === 'awakened' || target.kind === 'rogue')){ amount *= ichorVars.sister; }
++    return Math.max(1, Math.round(amount));
++}
++
++export function gainIchor(amount){
++    if (!ichorActive() || !amount){ return 0; }
++    let r = global.resource.Ichor;
++    let before = r.amount;
++    r.amount = Math.min(r.max > 0 ? r.max : amount + before, before + amount);
++    r.display = true;
++    return r.amount - before;
++}
++
++export function spendIchor(amount){
++    if (!ichorActive() || global.resource.Ichor.amount < amount){ return false; }
++    global.resource.Ichor.amount -= amount;
++    return true;
++}
++
++export function ichorAmount(){
++    return ichorActive() ? global.resource.Ichor.amount : 0;
++}
++
++// Storage cap, from the caps pass in main.js.
++export function ichorCap(caps){
++    if (!yokiActive()){ caps['Ichor'] = 0; return; }
++    let c = (n) => global.city[n] ? global.city[n].count : 0;
++    caps['Ichor'] = c('organization') * ichorVars.capOrg + c('apothecary') * ichorVars.capApoth + c('silver_crucible') * ichorVars.capCrucible;
++    if (global.resource['Ichor'] && (caps['Ichor'] > 0 || global.resource.Ichor.amount > 0)){
++        global.resource.Ichor.display = true;
++    }
++}
++
++export function sellIchor(amount){
++    if (!ichorActive()){ return 0; }
++    amount = Math.floor(Math.min(amount, global.resource.Ichor.amount));
++    if (amount <= 0){ return 0; }
++    global.resource.Ichor.amount -= amount;
++    let money = amount * ichorVars.price;
++    global.resource.Money.amount = Math.min(global.resource.Money.max, global.resource.Money.amount + money);
++    trustChange(-amount / 100 * ichorVars.trustPer100);
++    messageQueue(loc('ichor_sold',[amount, money.toLocaleString()]),'info',false,['combat']);
++    return money;
++}
++
++let crucibleFed = 0;
++
++export function crucibleFunded(){
++    return crucibleFed;
++}
++
++// Fast loop: Silver Crucibles burn Ichor.
++export function crucibleTick(breakdown, time_multiplier){
++    let count = ichorActive() && global.city['silver_crucible'] ? global.city.silver_crucible.count : 0;
++    if (!count){ crucibleFed = 0; return; }
++    let per = ichorVars.crucibleUse * time_multiplier;
++    let on = Math.min(count, Math.floor(global.resource.Ichor.amount / per));
++    crucibleFed = on;
++    if (on > 0){
++        modRes('Ichor', -(on * per));
++        breakdown.p.consume.Ichor[loc('city_silver_crucible')] = -(on * ichorVars.crucibleUse);
++    }
++}
++
++export function crucibleKnowledgeMult(){
++    return 1 + crucibleFed * ichorVars.crucibleSci / 100;
++}
++
++export function crucibleEffect(isWiki){
++    let desc = `<div>${loc('city_silver_crucible_effect',[ichorVars.crucibleSci])}</div>`;
++    desc += `<div>${loc('plus_max_resource',[ichorVars.capCrucible, loc('resource_Ichor_name')])}</div>`;
++    desc += `<div class="has-text-caution">${loc('city_silver_crucible_upkeep',[ichorVars.crucibleUse])}</div>`;
++    if (!isWiki && global.city['silver_crucible'] && global.city.silver_crucible.count > crucibleFed){
++        desc += `<div class="has-text-danger">${loc('city_silver_crucible_unfed',[global.city.silver_crucible.count - crucibleFed])}</div>`;
++    }
++    return desc;
++}
++
+ // Called once per game second from midLoop.
+ export function yokiTick(){
+     if (!yokiActive()){ return; }
+     let a = yokiState();
+-    ['organization','silent_hall','apothecary'].forEach(b => {
++    ['organization','silent_hall','apothecary','silver_crucible'].forEach(b => {
+         if (!global.city[b]){ initStruct(actions.city[b]); }
+     });
+     if (a.abyss.cd > 0){ a.abyss.cd--; }
+@@ -241,7 +349,8 @@ function monsterList(){
+     return list;
+ }
+ 
+-function payBounty(str){
++function payBounty(str, target){
++    gainIchor(ichorDrop(str, target));
+     let bounty = Math.round(str * 60 * (global.city.ptrait.includes('infested') ? 2 : 1));
+     global.resource.Money.amount = Math.min(global.resource.Money.max, global.resource.Money.amount + bounty);
+     global.stats['awakened_slain'] = (global.stats['awakened_slain'] || 0) + 1;
+@@ -252,7 +361,7 @@ function payBounty(str){
+ // A monster slain by warriors in a duel. Returns the bounty.
+ function slayMonster(m){
+     let a = yokiState();
+-    let bounty = payBounty(m.str);
++    let bounty = payBounty(m.str, m.target);
+     if (m.target === 'generic'){
+         a.boss--;
+         a.str = a.boss > 0 ? newStrength() : 0;
+@@ -301,7 +410,7 @@ export function yokiHunt(){
+         let hurt = Math.min(Math.round(Math.rand(0, Math.ceil(str / 10) + 1) * lossMult), ready - killed);
+         soldierDeath(killed);
+         global.civic.garrison.wounded = Math.min(wounded + hurt, global.civic.garrison.workers);
+-        let bounty = payBounty(str);
++        let bounty = payBounty(str, named || 'generic');
+         trustChange(trustVars.huntWin);
+         if (named){
+             namedDefeated();
+@@ -391,6 +500,7 @@ export function demonRaid(){
+         let bounty = Math.round(strength * 25);
+         global.resource.Money.amount = Math.min(global.resource.Money.max, global.resource.Money.amount + bounty);
+         messageQueue(loc('infested_raid_win',[hurt, bounty.toLocaleString()]),'warning',false,['combat']);
++        gainIchor(Math.rand(ichorVars.raidMin, ichorVars.raidMax + 1));
+         warriorsBattle('raid', true);
+     }
+     else {
+@@ -486,6 +596,7 @@ export function abyssHunt(){
+         ab.slain++;
+         ab.hp = 0;
+         trustChange(trustVars.abyssKill);
++        gainIchor(ichorVars.abyss[Math.min(ab.slain, ichorVars.abyss.length) - 1]);
+         global.resource.Money.amount = global.resource.Money.max;
+         global.stats['abyssal_slain'] = (global.stats['abyssal_slain'] || 0) + 1;
+         messageQueue(loc('city_abyss_hunt_slain',[name, killed, hurt]),'success',false,['combat']);
+diff --git a/src/warriors.js b/src/warriors.js
+index cca0169f..eecb38d9 100644
+--- a/src/warriors.js
++++ b/src/warriors.js
+@@ -12,7 +12,7 @@
+ import { global, sizeApproximation } from './vars.js';
+ import { loc } from './locale.js';
+ import { vBind, messageQueue, clearElement } from './functions.js';
+-import { yokiActive, yokiState, hallsFunded, abyssVars, trustChange, trustVars, trustFeeMult, trustStatBonus, trustLoyaltyDay } from './silverblood.js';
++import { yokiActive, yokiState, hallsFunded, abyssVars, trustChange, trustVars, trustFeeMult, trustStatBonus, trustLoyaltyDay, ichorVars, ichorActive, ichorAmount, spendIchor, sellIchor } from './silverblood.js';
+ import { traits } from './races.js';
+ import { armyRating, garrisonSize } from './civics.js';
+ 
+@@ -213,6 +213,7 @@ export function warriorState(){
+     if (w.tonic === undefined){ w.tonic = 0; }
+     if (w.woke === undefined){ w.woke = 0; }
+     if (w.wildSlain === undefined){ w.wildSlain = 0; }
++    if (w.brewing === undefined){ w.brewing = true; }
+     if (!w.dir){ w.dir = { rotate: false, hold: false, handlers: false, card: 'ask', hire: false }; }
+     if (w.msg !== undefined){ delete w.msg; }
+     w.roster.forEach(wr => {
+@@ -352,10 +353,10 @@ function feeFor(stats){
+     return Math.round(base * q * q * trustFeeMult());
+ }
+ 
+-export function makeWarrior(){
++export function makeWarrior(extra){
+     let w = warriorState();
+     let stats = {}, growth = {};
+-    let bonus = trustStatBonus();
++    let bonus = trustStatBonus() + (extra || 0);
+     warriorVars.stats.forEach(s => {
+         stats[s] = clamp(rollStat() + bonus, 1, 100);
+         growth[s] = rand(20, 70);
+@@ -397,7 +398,7 @@ function baseWage(wr){
+     return Math.max(1, Math.round(wage));
+ }
+ 
+-export function refreshPool(paid){
++export function refreshPool(paid, extra){
+     let w = warriorState();
+     if (paid){
+         let cost = refreshCost();
+@@ -405,7 +406,7 @@ export function refreshPool(paid){
+         global.resource.Money.amount -= cost;
+     }
+     w.pool.splice(0, w.pool.length);
+-    for (let i = 0; i < warriorVars.poolSize; i++){ w.pool.push(makeWarrior()); }
++    for (let i = 0; i < warriorVars.poolSize; i++){ w.pool.push(makeWarrior(extra)); }
+ 
+     // A former warrior may ask to come back.
+     let ready = w.vets.filter(v => v.mood !== 'bitter' && today() - v.left >= warriorVars.vetMin);
+@@ -420,6 +421,14 @@ export function refreshPool(paid){
+     return true;
+ }
+ 
++// "Wake the blood": a new recruit pool with stronger candidates, paid in Pale Ichor.
++export function wakeBlood(){
++    if (!spendIchor(ichorVars.wake)){ return false; }
++    refreshPool(false, ichorVars.wakeStats);
++    messageQueue(loc('sw_wake_done'),'info',false,['combat']);
++    return true;
++}
++
+ export function refreshCost(){
+     let w = warriorState();
+     let avg = w.pool.length ? w.pool.reduce((t, x) => t + x.fee, 0) / w.pool.length : warriorVars.feeMin;
+@@ -1061,9 +1070,16 @@ function dailyTick(w){
+     autoHire(w);
+ 
+     // Stillwater Tonic
++    // Each tonic takes Pale Ichor; brewing pauses without it.
+     let cap = tonicCap();
++    w.brewing = false;
+     if (cap > 0 && w.tonic < cap){
+-        w.tonic = Math.min(cap, w.tonic + global.city.apothecary.count / warriorVars.tonicDays);
++        let brew = Math.min(cap - w.tonic, global.city.apothecary.count / warriorVars.tonicDays);
++        let need = brew * ichorVars.tonic;
++        if (!ichorActive() || spendIchor(need)){
++            w.tonic += brew;
++            w.brewing = true;
++        }
+     }
+ 
+     // Wages, loyalty, meters
+@@ -1525,7 +1541,12 @@ export function drawWarriors(){
+                 <button class="button is-small" style="margin-left:0.3rem" :disabled="!next().ready || !canPay(next().cost)" @click="commission()">${loc('sw_seat_buy')}</button>
+             </div>
+             <div v-else class="has-text-label">${loc('sw_seat_all')}</div>
+-            <div>${loc('sw_handlers')}: {{ hUsed() }} / {{ hCount() }}<span v-if="tCap() > 0"> · ${loc('sw_tonic')}: {{ Math.floor(w.tonic) }} / {{ tCap() }}</span></div>
++            <div>${loc('sw_handlers')}: {{ hUsed() }} / {{ hCount() }}<span v-if="tCap() > 0"> · ${loc('sw_tonic')}: {{ Math.floor(w.tonic) }} / {{ tCap() }}<span v-if="!w.brewing && w.tonic < tCap()" class="has-text-danger"> (${loc('sw_tonic_paused')})</span></span></div>
++            <div v-if="ichorOn()" style="display:flex; flex-wrap:wrap; align-items:center; gap:0.3rem; margin-top:0.2rem;">
++                <span class="has-text-caution">${loc('resource_Ichor_name')}: {{ ichor() }}</span>
++                <button class="button is-small" :disabled="ichor() < 10" title="${loc('ichor_sell_tip',[ichorVars.price, ichorVars.trustPer100])}" @click="sell(10)">${loc('ichor_sell',[10])}</button>
++                <button class="button is-small" :disabled="ichor() < 1" title="${loc('ichor_sell_tip',[ichorVars.price, ichorVars.trustPer100])}" @click="sell(1e9)">${loc('ichor_sell_all')}</button>
++            </div>
+             <div class="has-text-info">{{ total() }}</div>
+             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.3rem; margin-top:0.3rem;">
+                 <span class="has-text-warning">${loc('sw_dir_title')}:</span>
+@@ -1588,6 +1609,7 @@ export function drawWarriors(){
+         <h3 class="has-text-warning" style="margin-top:1rem">${loc('sw_recruits')}
+             <span class="has-text-label" style="font-size:0.85rem">${loc('sw_refresh_in')} {{ w.refresh }} ${loc('sw_days')}</span>
+             <button class="button is-small" style="margin-left:0.5rem" @click="refresh()">${loc('sw_refresh')} (\${{ money(refreshCost()) }})</button>
++            <button v-if="ichorOn()" class="button is-small" style="margin-left:0.3rem" :disabled="ichor() < ${ichorVars.wake}" title="${loc('sw_wake_tip',[ichorVars.wake, ichorVars.wakeStats])}" @click="wake()">${loc('sw_wake',[ichorVars.wake])}</button>
+         </h3>
+         <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+             <div v-for="wr in w.pool" :key="wr.id" style="${box} border-style:dashed;">
+@@ -1672,6 +1694,10 @@ export function drawWarriors(){
+             hallList(){ return hall().slice(0, 15); },
+             refreshCost(){ return refreshCost(); },
+             refresh(){ refreshPool(true); },
++            wake(){ wakeBlood(); },
++            ichorOn(){ return ichorActive() && global.resource.Ichor.display; },
++            ichor(){ return Math.floor(ichorAmount()); },
++            sell(n){ sellIchor(n); },
+             hireW(id){ hire(id); },
+             rest(id){ toggleRest(id); },
+             full(id){ toggleFull(id); },
+diff --git a/src/wiki/change.js b/src/wiki/change.js
+index 5ffc27c8..084d79b4 100644
+--- a/src/wiki/change.js
++++ b/src/wiki/change.js
+@@ -2,6 +2,18 @@ import {} from './../vars.js';
+ import { clearElement } from './../functions.js';
+ 
+ export const changeList = [
++    { // Fan expansion (not part of the official game)
++        version: `1.4.10`,
++        revision: ` Silverblood Expansion v1.2 (part 3)`,
++        date: `11/29/2026`,
++        changes: [
++            `New resource: Pale Ichor, left behind by slain Awakened Ones. It only comes from kills, and it can't be bought.`,
++            `Stillwater Tonic now takes Pale Ichor to brew.`,
++            `Wake the blood: spend Pale Ichor for a recruit pool with stronger candidates.`,
++            `New building: Silver Crucible (Industrialization). It burns Pale Ichor for a Knowledge bonus.`,
++            `Pale Ichor can be sold from the warrior panel, but the people's Trust suffers.`
++        ]
++    },
+     { // Fan expansion (not part of the official game)
+         version: `1.4.10`,
+         revision: ` Silverblood Expansion v1.2 (part 2)`,
+diff --git a/src/wiki/structures.js b/src/wiki/structures.js
+index 3a2acf71..9a8daac0 100644
+--- a/src/wiki/structures.js
++++ b/src/wiki/structures.js
+@@ -44,6 +44,7 @@ const extraInformation = {
+         organization: [loc(`wiki_structure_planetary_silverblood_only`), loc(`wiki_structure_planetary_organization`)],
+         silent_hall: [loc(`wiki_structure_planetary_silverblood_only`), loc(`wiki_structure_planetary_silent_hall`)],
+         apothecary: [loc(`wiki_structure_planetary_silverblood_only`), loc(`wiki_structure_planetary_apothecary`)],
++        silver_crucible: [loc(`wiki_structure_planetary_silverblood_only`), loc(`wiki_structure_planetary_silver_crucible`)],
+         hunt_awakened: [loc(`wiki_structure_planetary_silverblood_only`), loc(`wiki_structure_planetary_hunt_awakened`)],
+         abyss_hunt: [loc(`wiki_structure_planetary_silverblood_only`), loc(`wiki_structure_planetary_abyss_hunt`), loc(`wiki_structure_planetary_abyss_hunt_list`)],
+     },
+diff --git a/src/wiki/warriors.js b/src/wiki/warriors.js
+index b69ebce8..bd800715 100644
+--- a/src/wiki/warriors.js
++++ b/src/wiki/warriors.js
+@@ -4,7 +4,7 @@
+ import { loc } from './../locale.js';
+ import { sideMenu, infoBoxBuilder } from './functions.js';
+ import { warriorVars, fights, perkList, temperaments, seatList, wildVars, duelVars, directiveList } from './../warriors.js';
+-import { yokiVars, trustVars } from './../silverblood.js';
++import { yokiVars, trustVars, ichorVars } from './../silverblood.js';
+ 
+ function table(rows, head){
+     const cell = 'color:inherit; border-color:rgba(128,128,128,0.35); padding:0.25rem 0.5rem;';
+@@ -39,6 +39,12 @@ export function warriorsPage(content){
+     tr.append(table(['huntWin','duelWin','duelRepel','honour','abyssKill','awaken','mercy','wildSpawn','soldierKilled'].map(k => [loc(`wiki_warriors_trust_${k}`), (trustVars[k] > 0 ? '+' : '') + trustVars[k]]),
+         [loc('wiki_warriors_trust_event'), loc('wiki_warriors_trust_change')]));
+ 
++    section(main,'ichor',3,{
++        1: [ichorVars.perStr, ichorVars.sister, ichorVars.abyss.join(', ')],
++        2: [ichorVars.capOrg, ichorVars.capApoth, ichorVars.capCrucible],
++        3: [ichorVars.tonic, ichorVars.wake, ichorVars.wakeStats, ichorVars.crucibleUse, ichorVars.crucibleSci, ichorVars.price, ichorVars.trustPer100],
++    });
++
+     let dir = section(main,'directives',1);
+     dir.append(table(directiveList.map(d => [d.seat, loc(d.id === 'card' ? 'sw_dir_card_tonic_honour' : `sw_dir_${d.id}`).replace(/:.*/, ''), loc(`sw_dir_${d.id}_tip`)]),
+         [loc('wiki_warriors_dir_seat'), loc('wiki_warriors_dir_name'), loc('wiki_warriors_effect')]));
+diff --git a/strings/strings.json b/strings/strings.json
+index 887c9c12..ef5db511 100644
+--- a/strings/strings.json
++++ b/strings/strings.json
+@@ -12155,5 +12155,26 @@
+   "wiki_warriors_directives": "Directives",
+   "wiki_warriors_directives_para1": "Directives are standing orders that run your roster for you. One unlocks with each Seat from Seat 2. Each warrior card also shows what she adds to your settlement right now, and recruits show what they would add.",
+   "wiki_warriors_dir_seat": "Seat",
+-  "wiki_warriors_dir_name": "Directive"
++  "wiki_warriors_dir_name": "Directive",
++  "resource_Ichor_name": "Pale Ichor",
++  "resource_Ichor_desc": "What is left of a slain Awakened One: the same silver that sleeps in your people's blood, concentrated and corrupted. It only comes from kills.",
++  "city_silver_crucible": "Silver Crucible",
++  "city_silver_crucible_desc": "Scholars of the Organization study the silver in Pale Ichor, and learn from it.",
++  "city_silver_crucible_effect": "+%0% Knowledge while it is fed Pale Ichor.",
++  "city_silver_crucible_upkeep": "Uses %0 Pale Ichor per second. Unfed Crucibles have no effect.",
++  "city_silver_crucible_unfed": "%0 Silver Crucibles have no Pale Ichor.",
++  "city_apothecary_ichor": "Each tonic takes %0 Pale Ichor. Brewing pauses without it.",
++  "ichor_sold": "Sold %0 Pale Ichor for $%1. The people don't like the Organization trading in monster remains.",
++  "ichor_sell": "Sell %0",
++  "ichor_sell_all": "Sell all",
++  "ichor_sell_tip": "Sell Pale Ichor for $%0 each. Trust drops by %1 for every 100 sold.",
++  "sw_tonic_paused": "needs Pale Ichor",
++  "sw_wake": "Wake the blood (%0 Ichor)",
++  "sw_wake_tip": "Spend %0 Pale Ichor for a new pool of recruits with +%1 to every stat.",
++  "sw_wake_done": "The Organization used Pale Ichor to find daughters in whom the silver runs strong.",
++  "wiki_structure_planetary_silver_crucible": "Burns Pale Ichor for a Knowledge bonus. Needs Industrialization. See Gameplay, Warriors.",
++  "wiki_warriors_ichor": "Pale Ichor",
++  "wiki_warriors_ichor_para1": "Slain Awakened Ones leave Pale Ichor: about %0 per point of their strength, %1 times as much from an Awakened former warrior. Abyssal Ones leave %2, and repelled demon raids leave a little. There is no other way to get it, and it can't be bought.",
++  "wiki_warriors_ichor_para2": "Storage: %0 per Organization, %1 per Apothecary and %2 per Silver Crucible.",
++  "wiki_warriors_ichor_para3": "Uses: each Stillwater Tonic takes %0. Wake the blood (%1) gives a new recruit pool with +%2 to every stat. Each Silver Crucible burns %3 per second for +%4% Knowledge. You can also sell it for $%5 each, but Trust drops by %6 for every 100 sold."
+ }
+-- 
+2.43.0
+
