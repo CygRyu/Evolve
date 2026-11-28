@@ -1,0 +1,850 @@
+From 5d32b21124f70a57f5fcff789a1b6f5805998558 Mon Sep 17 00:00:00 2001
+From: Evolve Expansion <expansion@example.com>
+Date: Sat, 28 Nov 2026 20:52:07 +0700
+Subject: [PATCH] Silverblood v1.2 part 2: lore, Trust, contributions,
+ Directives
+
+Lore
+- Silverbloods are a human people with silver sleeping in their blood;
+  only the daughters in whom it wakes become warriors
+
+Trust (replaces the flat Outcast penalty)
+- 0-100, starts at 50, drifts back toward 50, falls daily per monster
+- Outcast army stress scales from x2 at 0 Trust to none at 100
+- Taxes +/-10%, warrior loyalty +/-0.5/day, recruit fees -/+20%,
+  recruit stats +/-5
+- Events: hunt +3, duel win +2, repel +1, honour +2, Abyssal +5,
+  Awakening -8, mercy -4, wild spawn -2, soldier killed -1
+- Shown beside the race name, with a tooltip of current effects
+
+Contribution summary
+- Each card shows what she adds (army, hunts, stress, Abyss cooldown,
+  hunt losses) and her risks (duel strength, meter rate, defy death);
+  recruits show "Would add"; roster total; stat tooltips
+
+Directives (one per Seat from Seat 2)
+- Rotate, Hold when strained, Assign Handlers, Black Card policy,
+  Auto-hire
+
+Wiki Trust and Directives sections, changelog, README, TESTING.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016HmsZPiTBCQAJJigd9ht6e
+---
+ README.md            |   5 +-
+ TESTING.md           |  16 ++++
+ src/index.js         |   2 +-
+ src/main.js          |   8 +-
+ src/silverblood.js   | 111 ++++++++++++++++++++++++--
+ src/warriors.js      | 184 +++++++++++++++++++++++++++++++++++++++++--
+ src/wiki/change.js   |  11 +++
+ src/wiki/warriors.js |  16 +++-
+ strings/strings.json |  74 +++++++++++++++--
+ 9 files changed, 400 insertions(+), 27 deletions(-)
+
+diff --git a/README.md b/README.md
+index 9caf6826..4fec3eae 100644
+--- a/README.md
++++ b/README.md
+@@ -11,10 +11,10 @@ https://cygryu.github.io/Evolve/
+ ## What's new
+ 
+ **Silverblood, a new race**
+-Humans infused with demon flesh: elite warriors who are slowly becoming the monsters they hunt. Silverblood is a humanoid race and can be picked on the evolution screen from your very first run.
++A human people with silver sleeping in their blood. In a few daughters it wakes: they become elite warriors who are slowly becoming the monsters they hunt. Silverblood is a humanoid race and can be picked on the evolution screen from your very first run.
+ 
+ - **Demon Power:** +25% combat rating, but your warriors can Awaken.
+-- **Outcast:** your citizens fear the warriors who protect them, so the army causes more stress.
++- **Outcast:** your people fear the daughters the silver wakes in. How much depends on **Trust**, which rises when warriors protect the people and falls when monsters roam or a warrior Awakens. Trust changes army stress, taxes, warrior loyalty and recruits.
+ 
+ **Warriors of the Organization**
+ Your garrison soldiers are human. Your real strength, and your real danger, are up to 8 named elite warriors in the Civics, Military tab. It works like Battle Brothers:
+@@ -28,6 +28,7 @@ Your garrison soldiers are human. Your real strength, and your real danger, are
+ - Every warrior keeps a **service record** and a chronicle of her notable moments.
+ - **Retire** her with severance or **dismiss** her. Veterans who left on good terms may come back. Others may come back for revenge, or Awaken in exile.
+ - **Wild Awakened Ones** roam the land and must be hunted with **Hunt the Awakened**.
++- **Directives:** standing orders (rotate tired warriors, assign Handlers, a Black Card policy, auto-hire) keep a big roster running without micromanagement. Each card shows what that warrior adds to your settlement.
+ - **Duels:** when an Awakened One attacks, a warrior may step in, alone or with a sister. One near her limit fights harder, but may Awaken mid-fight.
+ 
+ **Endgame: the Abyssal Ones**
+diff --git a/TESTING.md b/TESTING.md
+index 022e1ba8..e356b607 100644
+--- a/TESTING.md
++++ b/TESTING.md
+@@ -41,6 +41,20 @@ Notes:
+ 
+ Notes:
+ 
++## 4c. Trust, contributions and Directives
++- [ ] The race header shows "Trust 50" at the start (or "Awakened: N" while monsters are loose). Its tooltip lists what Trust is doing right now.
++- [ ] Trust rises after hunts and duels, and drops when a wild Awakened One appears, a soldier is killed or a warrior Awakens. Messages appear below 25 and above 75.
++- [ ] Low Trust: army stress goes up and taxes go down (check the Money breakdown). High Trust: the opposite, and recruits are cheaper.
++- [ ] Each warrior card shows "Army +x% · Hunts +y% · …". Resting shows "adds nothing". Recruits show "Would add". Hover over a stat name for its tooltip.
++- [ ] Directives unlock one per Seat from Seat 2. They show a ✓ when on.
++- [ ] Rotate: a strained warrior rests on her own and comes back when calm. A warrior you rested yourself stays resting.
++- [ ] Assign Handlers: Handlers move to whoever is closest to her limit.
++- [ ] Black Card policy: tap to cycle. Check that each option does what it says.
++- [ ] Auto-hire fills an empty Seat without spending more than half your Money.
++- [ ] Does the roster now run itself well enough, or do you still need to click a lot?
++
++Notes:
++
+ ## 4b. Wild Awakened Ones and duels
+ - [ ] After the first Organization, and once you have 10 soldiers, wild Awakened Ones with generated names appear now and then (about every 30 minutes early on). Their strength is never above what your army can hunt.
+ - [ ] Awakened Ones never kill your last 3 soldiers.
+@@ -124,6 +138,8 @@ If something feels wrong, these are the numbers to change. Most are in `src/warr
+ | Duel notice chance | `duelVars.noticeDiv` | Sense / 2 % per warrior |
+ | Duel outcomes | `duelVars.repelShare/outDays`, `fights.duel` | win by strength², 60% of the rest repelled, 30% death check on loss |
+ | Mercy blow | `duelVars.mercyBase/mercyWilDiv` | 20% + Will / 4 |
++| Trust effects | `trustVars` in `src/silverblood.js` | taxes +/-10%, loyalty +/-0.5/day, fees +/-20%, stats +/-5 |
++| Trust events | `trustVars` | hunt +3, duel +2, honour +2, Abyssal +5, Awakening -8, wild spawn -2, soldier killed -1 |
+ | Garrison safety | `yokiVars.minSoldiers` | last 3 soldiers are never killed |
+ | Severance | `warriorVars.sevBase/sevDiv` | wage x (10 + days served / 10) |
+ | Rampage chance | `yokiVars.rampage` in `src/silverblood.js` | about 1 in 40 per second |
+diff --git a/src/index.js b/src/index.js
+index 358a7c0c..c13bcb15 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -978,7 +978,7 @@ export function index(){
+             <h2 class="is-sr-only">Race Info</h2>
+             <div class="name">{{ name() }}</div>
+             <div class="morale-contain"><span id="morale" v-show="city.morale.current" class="morale">${loc('morale')} <span class="has-text-warning">{{ city.morale.current | mRound }}%</span></div>
+-            <div class="awakening" v-show="awake()"><span class="has-text-danger" :title="awakeTip()">{{ awake() }}</span></div>
++            <div class="awakening" v-show="awake()"><span :class="awakeClass()" :title="awakeTip()">{{ awake() }}</span></div>
+             <div class="power"><span id="powerStatus" class="has-text-warning" v-show="city.powered"><span>MW</span> <span id="powerMeter" class="meter">{{ city.power | replicate | approx }}</span></span></div>
+         </div>
+         <div id="sideQueue">
+diff --git a/src/main.js b/src/main.js
+index 3527512d..217621af 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -14,7 +14,7 @@ import { asphodelResist, mechStationEffect, renderEdenic } from './edenic.js';
+ import { renderTauCeti, syndicate, shipFuelUse, spacePlanetStats, genXYcoord, shipCrewSize, tpStorageMultiplier, tritonWar, sensorRange, erisWar, calcAIDrift, drawMap, tauEnabled, shipCosts, buildTPShipQueue } from './truepath.js';
+ import { arpa, buildArpa, sequenceLabs } from './arpa.js';
+ import { events, eventList } from './events.js';
+-import { yokiTick, yokiStress, yokiStressCut, awakeningLabel, awakeningTooltip, infestedTick, silentHallUpkeep } from './silverblood.js';
++import { yokiTick, yokiStress, yokiStressCut, awakeningLabel, awakeningTooltip, awakeningClass, infestedTick, silentHallUpkeep, outcastStress, trustTaxMult } from './silverblood.js';
+ import { defineGovernor, govern, govActive, removeTask } from './governor.js';
+ import { production, highPopAdjust, teamster, factoryBonus } from './prod.js';
+ import { swissKnife } from './tech.js';
+@@ -311,6 +311,9 @@ vBind({
+         },
+         awakeTip(){
+             return awakeningTooltip();
++        },
++        awakeClass(){
++            return awakeningClass();
+         }
+     },
+     filters: {
+@@ -1524,7 +1527,7 @@ function fastLoop(){
+                 army_stress /= traits.high_pop.vars()[0]
+             }
+             if (global.race['outcast']){
+-                army_stress *= 1 + (traits.outcast.vars()[0] / 100);
++                army_stress *= 1 + (outcastStress() / 100); // Expansion: scales with Trust
+             }
+             army_stress = army_stress * (1 - yokiStressCut()) + yokiStress();
+ 
+@@ -7640,6 +7643,7 @@ function fastLoop(){
+             }
+             income_base *= (global.civic.taxes.tax_rate / 20);
+             income_base += extra_income;
++            income_base *= trustTaxMult(); // Expansion
+             if (global.civic.govern.type === 'oligarchy'){
+                 income_base *= 1 - (govEffect.oligarchy()[0] / 100);
+             }
+diff --git a/src/silverblood.js b/src/silverblood.js
+index 3a74ea53..93b4cd35 100644
+--- a/src/silverblood.js
++++ b/src/silverblood.js
+@@ -12,8 +12,8 @@ import { loc } from './locale.js';
+ import { armyRating, garrisonSize, soldierDeath } from './civics.js';
+ import { messageQueue } from './functions.js';
+ import { unlockAchieve, unlockFeat } from './achieve.js';
+-import { planetTraits } from './races.js';
+-import { warriorsTick, warriorsIntercept, namedRemove, warriorsBattle, warriorsHuntMult, warriorsLossMult, warriorsCdMult, warriorsStressCut, warriorsStressAdd, namedBoss, namedDefeated, unbrokenCheck, warriorVars, stageOf } from './warriors.js';
++import { planetTraits, traits } from './races.js';
++import { warriorsTick, warriorsIntercept, namedRemove, warriorsBattle, warriorsHuntMult, warriorsLossMult, warriorsCdMult, warriorsStressCut, warriorsStressAdd, namedBoss, namedDefeated, unbrokenCheck, warriorVars } from './warriors.js';
+ import { drawCity, initStruct, actions } from './actions.js';
+ 
+ export const yokiVars = {
+@@ -95,6 +95,87 @@ export function organizationEffect(){
+     return `<div>${loc('city_organization_effect',[warriorVars.orgCalm * 100, warriorVars.orgCalmMax * 100])}</div><div>${loc('plus_max_resource',[1,loc('job_handler')])}</div>`;
+ }
+ 
++// ---------------------------------------------------------------------------
++// Trust: how the people feel about the daughters the Organization takes.
++// Replaces the flat Outcast penalty.
++// ---------------------------------------------------------------------------
++
++export const trustVars = {
++    start: 50,
++    drift: 0.01,          // per day, share of the distance back to the start value
++    monsterDay: 0.2,      // lost per day for each Awakened One at large
++    taxSwing: 10,         // taxes +/-10% at 100 / 0 Trust
++    loyaltyDay: 0.5,      // warrior loyalty per day, +/- at 100 / 0 Trust
++    feeSwing: 0.2,        // recruit fees -/+20% at 100 / 0 Trust
++    statSwing: 5,         // recruit stats +/-5 at 100 / 0 Trust
++    bands: [25, 75],      // log a message when Trust crosses these
++    // Events
++    huntWin: 3,
++    duelWin: 2,
++    duelRepel: 1,
++    honour: 2,
++    abyssKill: 5,
++    awaken: -8,
++    mercy: -4,
++    wildSpawn: -2,
++    soldierKilled: -1,
++};
++
++export function trust(){
++    let a = yokiState();
++    if (typeof a.trust !== 'number'){ a.trust = trustVars.start; }
++    return a.trust;
++}
++
++function trustBand(t){
++    return t < trustVars.bands[0] ? 0 : t >= trustVars.bands[1] ? 2 : 1;
++}
++
++export function trustChange(delta){
++    if (!yokiActive() || !delta){ return; }
++    let a = yokiState();
++    let before = trust();
++    a.trust = Math.max(0, Math.min(100, before + delta));
++    let b0 = trustBand(before), b1 = trustBand(a.trust);
++    if (b1 !== b0){
++        messageQueue(loc(`yoki_trust_band_${b1}`),b1 < b0 ? 'warning' : 'success',false,['combat']);
++    }
++}
++
++function trustDaily(){
++    let t = trust();
++    let delta = (trustVars.start - t) * trustVars.drift - monsterCount() * trustVars.monsterDay;
++    trustChange(delta);
++}
++
++// Army stress from Outcast, in %: the trait's value at 50 Trust, doubled at 0, gone at 100.
++export function outcastStress(){
++    if (!global.race['outcast']){ return 0; }
++    let base = traits.outcast.vars()[0];
++    if (!yokiActive()){ return base; }
++    return base * (100 - trust()) / 50;
++}
++
++// Multiplier on tax income.
++export function trustTaxMult(){
++    if (!yokiActive()){ return 1; }
++    return 1 + (trust() - 50) / 50 * trustVars.taxSwing / 100;
++}
++
++export function trustLoyaltyDay(){
++    return yokiActive() ? (trust() - 50) / 50 * trustVars.loyaltyDay : 0;
++}
++
++export function trustFeeMult(){
++    return yokiActive() ? 1 - (trust() - 50) / 50 * trustVars.feeSwing : 1;
++}
++
++export function trustStatBonus(){
++    return yokiActive() ? Math.round((trust() - 50) / 50 * trustVars.statSwing) : 0;
++}
++
++let lastTrustDay = null;
++
+ // Called once per game second from midLoop.
+ export function yokiTick(){
+     if (!yokiActive()){ return; }
+@@ -103,6 +184,13 @@ export function yokiTick(){
+         if (!global.city[b]){ initStruct(actions.city[b]); }
+     });
+     if (a.abyss.cd > 0){ a.abyss.cd--; }
++    let day = global.stats.days || 0;
++    if (lastTrustDay === null){ lastTrustDay = day; }
++    if (day !== lastTrustDay){
++        let n = Math.max(0, Math.min(10, day - lastTrustDay));
++        lastTrustDay = day;
++        for (let i = 0; i < n; i++){ trustDaily(); }
++    }
+     warriorsTick();
+     if (global.tech['space'] && global.tech.space >= 2 && unbrokenCheck()){
+         unlockAchieve('unbroken');
+@@ -118,6 +206,7 @@ export function yokiTick(){
+             if (res){ m.setCooldown(); }
+             if (res !== 'saved'){
+                 soldierDeath(1);
++                trustChange(trustVars.soldierKilled);
+                 messageQueue(loc('yoki_rampage'),'danger',false,['combat']);
+             }
+             if (res === 'saved' && !yokiHuntAvailable()){ drawCity(); }
+@@ -213,6 +302,7 @@ export function yokiHunt(){
+         soldierDeath(killed);
+         global.civic.garrison.wounded = Math.min(wounded + hurt, global.civic.garrison.workers);
+         let bounty = payBounty(str);
++        trustChange(trustVars.huntWin);
+         if (named){
+             namedDefeated();
+             let key = named.kind === 'rogue' ? 'sw_hunt_rogue_win' : named.kind === 'wild' ? 'sw_hunt_wild_win' : 'sw_hunt_named_win';
+@@ -256,18 +346,24 @@ export function yokiHuntEffect(){
+ // Text for the race header: Awakened Ones at large, or a warrior near her limit.
+ export function awakeningLabel(){
+     if (!yokiActive()){ return ''; }
++    // Monsters at large matter most; Trust is always in the tooltip.
+     let total = monsterCount();
+     if (total > 0){ return loc('yoki_label_monsters',[total]); }
+-    let w = global.race['warriors'];
+-    if (w && w.roster.some(wr => wr.bp && stageOf(wr) >= 2)){ return loc('yoki_label_strained'); }
+-    return '';
++    return loc('yoki_label_trust',[Math.round(trust())]);
++}
++
++export function awakeningClass(){
++    if (monsterCount() > 0){ return 'has-text-danger'; }
++    let t = trust();
++    return t < trustVars.bands[0] ? 'has-text-caution' : t >= trustVars.bands[1] ? 'has-text-success' : 'has-text-warning';
+ }
+ 
+ export function awakeningTooltip(){
+     if (!yokiActive()){ return ''; }
+-    let tip = loc('yoki_label_tooltip');
++    let sign = v => (v >= 0 ? '+' : '') + (Math.round(v * 10) / 10);
++    let tip = loc('yoki_trust_tooltip',[Math.round(trust()), Math.round(outcastStress()), sign((trustTaxMult() - 1) * 100), sign(trustLoyaltyDay()), sign((trustFeeMult() - 1) * 100), sign(trustStatBonus())]);
+     let total = monsterCount();
+-    if (total > 0){ tip += ' ' + loc('yoki_boss_count',[total]); }
++    if (total > 0){ tip += ' ' + loc('yoki_boss_count',[total]) + ' ' + loc('yoki_label_tooltip'); }
+     return tip;
+ }
+ 
+@@ -389,6 +485,7 @@ export function abyssHunt(){
+     if (ab.hp <= 0){
+         ab.slain++;
+         ab.hp = 0;
++        trustChange(trustVars.abyssKill);
+         global.resource.Money.amount = global.resource.Money.max;
+         global.stats['abyssal_slain'] = (global.stats['abyssal_slain'] || 0) + 1;
+         messageQueue(loc('city_abyss_hunt_slain',[name, killed, hurt]),'success',false,['combat']);
+diff --git a/src/warriors.js b/src/warriors.js
+index df77d4e7..cca0169f 100644
+--- a/src/warriors.js
++++ b/src/warriors.js
+@@ -12,7 +12,7 @@
+ import { global, sizeApproximation } from './vars.js';
+ import { loc } from './locale.js';
+ import { vBind, messageQueue, clearElement } from './functions.js';
+-import { yokiActive, yokiState, hallsFunded, abyssVars } from './silverblood.js';
++import { yokiActive, yokiState, hallsFunded, abyssVars, trustChange, trustVars, trustFeeMult, trustStatBonus, trustLoyaltyDay } from './silverblood.js';
+ import { traits } from './races.js';
+ import { armyRating, garrisonSize } from './civics.js';
+ 
+@@ -213,6 +213,7 @@ export function warriorState(){
+     if (w.tonic === undefined){ w.tonic = 0; }
+     if (w.woke === undefined){ w.woke = 0; }
+     if (w.wildSlain === undefined){ w.wildSlain = 0; }
++    if (!w.dir){ w.dir = { rotate: false, hold: false, handlers: false, card: 'ask', hire: false }; }
+     if (w.msg !== undefined){ delete w.msg; }
+     w.roster.forEach(wr => {
+         fixWarrior(wr);
+@@ -348,14 +349,15 @@ function feeFor(stats){
+     let sum = warriorVars.stats.reduce((t, s) => t + stats[s], 0);
+     let q = sum / 250;
+     let base = Math.max(warriorVars.feeMin, (global.resource.Money.max || 0) * warriorVars.feeMoneyPct);
+-    return Math.round(base * q * q);
++    return Math.round(base * q * q * trustFeeMult());
+ }
+ 
+ export function makeWarrior(){
+     let w = warriorState();
+     let stats = {}, growth = {};
++    let bonus = trustStatBonus();
+     warriorVars.stats.forEach(s => {
+-        stats[s] = rollStat();
++        stats[s] = clamp(rollStat() + bonus, 1, 100);
+         growth[s] = rand(20, 70);
+     });
+     let perks = rollPerks();
+@@ -556,7 +558,7 @@ export function hire(id){
+         wr.fee = offer.fee;
+         wr.status = 'active'; wr.cd = 0; wr.unpaid = 0;
+         wr.fp = false; wr.hd = false; wr.card = false;
+-        wr.ws = 0; wr.out = 0; wr.hold = false;
++        wr.ws = 0; wr.out = 0; wr.hold = false; wr.auto = false;
+         chron(wr, 'sw_ch_return', [away]);
+         messageQueue(loc('sw_returned',[wr.name, rankOf(wr)]),'success',false,['combat']);
+     }
+@@ -585,10 +587,96 @@ export function toggleRest(id){
+         wr.fp = false;
+         wr.rec.rn++;
+     }
++    wr.auto = false;
+     wr.cd = warriorVars.restCooldown;
+     return true;
+ }
+ 
++// ---------------------------------------------------------------------------
++// Directives: standing orders that run the roster for you. One unlocks per Seat.
++// ---------------------------------------------------------------------------
++
++export const directiveList = [
++    { id: 'rotate',   seat: 2 },  // rest at Strained, return when calm
++    { id: 'hold',     seat: 3 },  // hold back from duels while Strained
++    { id: 'handlers', seat: 4 },  // Handlers go to whoever is closest to her limit
++    { id: 'card',     seat: 5 },  // Black Card policy
++    { id: 'hire',     seat: 6 },  // hire the best affordable recruit when a Seat is free
++];
++export const cardPolicies = ['ask', 'tonic', 'tonic_honour', 'honour'];
++export const hireShare = 0.5;     // auto-hire spends at most half your Money on one fee
++
++export function directiveOn(id){
++    let w = global.race['warriors'];
++    if (!w || !w.dir){ return false; }
++    let d = directiveList.find(x => x.id === id);
++    if (!d || seats() < d.seat){ return false; }
++    return id === 'card' ? w.dir.card !== 'ask' : !!w.dir[id];
++}
++
++export function toggleDirective(id){
++    let w = warriorState();
++    let d = directiveList.find(x => x.id === id);
++    if (!d || seats() < d.seat){ return false; }
++    if (id === 'card'){
++        w.dir.card = cardPolicies[(cardPolicies.indexOf(w.dir.card) + 1) % cardPolicies.length];
++    }
++    else {
++        w.dir[id] = !w.dir[id];
++    }
++    return true;
++}
++
++function heldBack(wr){
++    return wr.hold || (directiveOn('hold') && stageOf(wr) >= 2);
++}
++
++function directiveTick(w){
++    if (directiveOn('rotate')){
++        w.roster.forEach(wr => {
++            if (wr.cd > 0){ return; }
++            if (wr.status === 'active' && stageOf(wr) >= 2){
++                wr.status = 'resting';
++                wr.fp = false;
++                wr.rec.rn++;
++                wr.auto = true;
++                wr.cd = warriorVars.restCooldown;
++                messageQueue(loc('sw_dir_rested',[wr.name]),'info',false,['combat']);
++            }
++            else if (wr.status === 'resting' && wr.auto && !wr.card && stageOf(wr) === 0 && (wr.meter <= floorOf(wr) + 0.5 || wr.meter <= wr.bp * 0.3)){
++                wr.status = 'active';
++                wr.auto = false;
++                wr.cd = warriorVars.restCooldown;
++                messageQueue(loc('sw_dir_returned',[wr.name]),'info',false,['combat']);
++            }
++        });
++    }
++    if (directiveOn('handlers')){
++        let n = handlerCount();
++        let want = w.roster.slice().filter(wr => wr.meter > 0).sort((a, b) => b.meter / b.bp - a.meter / a.bp).slice(0, n).map(wr => wr.id);
++        w.roster.forEach(wr => {
++            let on = want.includes(wr.id);
++            if (wr.hd !== on){ wr.hd = on; }
++        });
++    }
++    if (directiveOn('card')){
++        w.roster.filter(wr => wr.card).forEach(wr => {
++            let p = w.dir.card;
++            if ((p === 'tonic' || p === 'tonic_honour') && w.tonic >= 1){ blackCard(wr.id, 'tonic'); }
++            else if (p === 'tonic_honour' || p === 'honour'){ blackCard(wr.id, 'honour'); }
++        });
++    }
++}
++
++function autoHire(w){
++    if (!directiveOn('hire') || w.roster.length >= seats()){ return; }
++    let budget = global.resource.Money.amount * hireShare;
++    let pick = w.pool.filter(x => x.fee <= budget).sort((a, b) => rankOf(a) - rankOf(b))[0];
++    if (pick && hire(pick.id)){
++        messageQueue(loc('sw_dir_hired',[pick.name]),'info',false,['combat']);
++    }
++}
++
+ export function toggleFull(id){
+     let wr = findWarrior(id);
+     if (!wr || wr.status !== 'active'){ return false; }
+@@ -648,6 +736,7 @@ export function blackCard(id, choice){
+             removeFromRoster(wr);
+             chron(wr, 'sw_ch_honoured');
+             addHall(wr, 'honoured');
++            trustChange(trustVars.honour);
+             w.roster.forEach(o => changeLoyalty(o, warriorVars.cardLoyalty));
+             messageQueue(loc('sw_card_honoured',[wr.name]),'special',false,['combat']);
+             return true;
+@@ -807,6 +896,7 @@ function exileTick(w){
+             w.woke++;
+             chron(v, 'sw_ch_exile_awakened', [away]);
+             addHall(v, 'awakened_exile');
++            trustChange(trustVars.awaken);
+             w.named.push({ id: v.id, name: v.name, str: bossStrength(v, 1), kind: 'awakened', former: formerOf(v) });
+             w.grudges = w.grudges.filter(g => g.id !== v.id);
+             messageQueue(loc('sw_exile_awakened',[v.name, away]),'danger',false,['combat']);
+@@ -879,6 +969,7 @@ export function spawnWild(){
+     let str = Math.round(Math.max(wildVars.strFloor, Math.min(eraStr, armyStr)));
+     let b = { name: wildName(), str, kind: 'wild' };
+     w.named.push(b);
++    trustChange(trustVars.wildSpawn);
+     messageQueue(loc('sw_wild_spawn',[b.name]),'danger',false,['combat']);
+     return b;
+ }
+@@ -925,6 +1016,7 @@ function awaken(wr){
+     let w = warriorState();
+     removeFromRoster(wr);
+     w.woke++;
++    trustChange(trustVars.awaken);
+     chron(wr, 'sw_ch_awakened');
+     w.named.push({ id: wr.id, name: wr.name, str: bossStrength(wr, 1), kind: 'awakened', former: formerOf(wr) });
+     addHall(wr, 'awakened');
+@@ -954,6 +1046,7 @@ export function warriorsTick(){
+     if (seats() > 0 && w.pool.length === 0 && w.refresh <= 0){
+         refreshPool(false);
+     }
++    directiveTick(w);
+     let now = today();
+     if (now !== w.lastDay){
+         let n = Math.max(0, Math.min(10, now - w.lastDay));
+@@ -965,6 +1058,7 @@ export function warriorsTick(){
+ function dailyTick(w){
+     if (w.refresh > 0){ w.refresh--; }
+     if (w.refresh <= 0 && seats() > 0){ refreshPool(false); }
++    autoHire(w);
+ 
+     // Stillwater Tonic
+     let cap = tonicCap();
+@@ -981,6 +1075,7 @@ function dailyTick(w){
+             wr.rec.wg += wr.wage;
+             wr.unpaid = 0;
+             changeLoyalty(wr, 0.3);
++            changeLoyalty(wr, trustLoyaltyDay());
+         }
+         else {
+             wr.unpaid++;
+@@ -1176,7 +1271,7 @@ export function duelTeam(){
+     active().forEach(wr => {
+         if (Math.rand(0, 10000) >= wr.stats.sns / duelVars.noticeDiv * 100){ return; }
+         let charged = false;
+-        if (wr.hold){
++        if (heldBack(wr)){
+             let ignore = (wr.perks.includes('hot_headed') ? duelVars.hotIgnore : 0) + (wr.temper === 'volatile' ? duelVars.volatileIgnore : 0);
+             if (Math.rand(0, 100) >= ignore){ return; }
+             charged = true;
+@@ -1221,6 +1316,7 @@ export function warriorsIntercept(m, slay){
+             w.woke++;
+             chron(wr, 'sw_ch_mercy_victim', [partner.name]);
+             addHall(wr, 'mercy');
++            trustChange(trustVars.mercy);
+             comradeLost(wr);
+             moraleHit(2, wr.id);
+             partner.meter += duelVars.mercyMeter;
+@@ -1250,6 +1346,7 @@ export function warriorsIntercept(m, slay){
+         chron(blow, 'sw_ch_duel_blow', [name]);
+         let bounty = slay();
+         messageQueue(loc('sw_duel_win',[names, name, bounty.toLocaleString()]),'success',false,['combat']);
++        trustChange(trustVars.duelWin);
+         return 'saved';
+     }
+     if (roll < chance + (100 - chance) * duelVars.repelShare){
+@@ -1262,6 +1359,7 @@ export function warriorsIntercept(m, slay){
+             chron(wr, 'sw_ch_duel_repel', [name]);
+         });
+         messageQueue(loc('sw_duel_repel',[names, name, duelVars.outDays]),'warning',false,['combat']);
++        trustChange(trustVars.duelRepel);
+         return 'saved';
+     }
+     fighters.forEach(wr => {
+@@ -1339,6 +1437,58 @@ export function recordHtml(src, isHall){
+ // UI (Civics → Military)
+ // ---------------------------------------------------------------------------
+ 
++// What one warrior adds to the settlement, as display text. asRecruit: as if she were hired and active.
++function pct(v){ return (Math.round(v * 10) / 10).toLocaleString(); }
++
++export function contribution(wr){
++    let p = pw(wr);
++    let c = {
++        army: might(wr) * p / warriorVars.armyDivisor * 100,
++        hunt: (wr.stats.sns * p / warriorVars.senseDivisor + (wr.perks.includes('quick_draw') ? 0.1 * p : 0)) * 100,
++        stress: wr.stats.wil * p / warriorVars.willDivisor * 100,
++        abyss: wr.stats.spd * p / warriorVars.speedCdCut * 100,
++        losses: wr.perks.includes('defensive') ? 25 * p : 0,
++        duel: Math.round(duelPower(wr)),
++        notice: wr.stats.sns / duelVars.noticeDiv,
++        meter: meterMult(wr),
++        defy: defyChance(wr),
++        haunted: wr.perks.includes('haunted'),
++    };
++    return c;
++}
++
++function contribLine(wr, prefix){
++    let c = contribution(wr);
++    let parts = [
++        loc('sw_c_army',[pct(c.army)]),
++        loc('sw_c_hunt',[pct(c.hunt)]),
++        loc('sw_c_stress',[pct(c.stress)]),
++        loc('sw_c_abyss',[pct(c.abyss)]),
++    ];
++    if (c.losses > 0){ parts.push(loc('sw_c_losses',[pct(c.losses)])); }
++    if (c.haunted){ parts.push(loc('sw_c_haunted')); }
++    return (prefix ? prefix + ' ' : '') + parts.join(' · ');
++}
++
++function riskLine(wr){
++    let c = contribution(wr);
++    let duel = heldBack(wr) ? loc('sw_c_duel_held',[c.duel]) : loc('sw_c_duel',[c.duel, pct(c.notice)]);
++    return [duel, loc('sw_c_meter',[(Math.round(c.meter * 100) / 100).toLocaleString()]), loc('sw_c_defy',[pct(c.defy)])].join(' · ');
++}
++
++function rosterLine(){
++    let a = active();
++    if (!a.length){ return loc('sw_c_total_none'); }
++    let army = warriorsArmyBonus() * 100;
++    let hunt = (warriorsHuntMult() - 1) * 100;
++    let stress = warriorsStressCut() * 100;
++    let abyss = (1 - warriorsCdMult()) * 100;
++    let parts = [loc('sw_c_army',[pct(army)]), loc('sw_c_hunt',[pct(hunt)]), loc('sw_c_stress',[pct(stress)]), loc('sw_c_abyss',[pct(abyss)])];
++    let loss = (1 - warriorsLossMult()) * 100;
++    if (loss > 0){ parts.push(loc('sw_c_losses',[pct(loss)])); }
++    return loc('sw_c_total',[a.length]) + ' ' + parts.join(' · ');
++}
++
+ function costText(cost){
+     let parts = Object.keys(cost).map(r => r === 'Money' ? `$${sizeApproximation(cost[r], 1)}` : `${sizeApproximation(cost[r], 1)} ${global.resource[r] ? global.resource[r].name : r}`);
+     return parts.length ? parts.join(', ') : loc('sw_seat_free');
+@@ -1355,7 +1505,7 @@ export function drawWarriors(){
+ 
+     let statRow = (src) => warriorVars.stats.map(s => `
+         <div style="display:flex; align-items:center; gap:0.4rem; font-size:0.85rem;">
+-            <span style="width:4.5rem" class="has-text-label">${loc(`sw_stat_${s}`)}</span>
++            <span style="width:4.5rem; cursor:help" class="has-text-label" title="${loc(`sw_stat_${s}_tip`)}">${loc(`sw_stat_${s}`)}</span>
+             <span style="flex:1; height:0.5rem; background:rgba(128,128,128,0.25); border-radius:2px;"><span :style="{display:'block', height:'100%', width: ${src}.stats.${s} + '%', background:'currentColor'}" class="has-text-info"></span></span>
+             <span style="width:2rem; text-align:right">{{ ${src}.stats.${s} }}</span>
+         </div>`).join('');
+@@ -1376,6 +1526,12 @@ export function drawWarriors(){
+             </div>
+             <div v-else class="has-text-label">${loc('sw_seat_all')}</div>
+             <div>${loc('sw_handlers')}: {{ hUsed() }} / {{ hCount() }}<span v-if="tCap() > 0"> · ${loc('sw_tonic')}: {{ Math.floor(w.tonic) }} / {{ tCap() }}</span></div>
++            <div class="has-text-info">{{ total() }}</div>
++            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.3rem; margin-top:0.3rem;">
++                <span class="has-text-warning">${loc('sw_dir_title')}:</span>
++                <button v-for="d in dirs()" :key="d.id" class="button is-small" :class="dirOn(d.id) ? 'has-text-success' : 'has-text-label'" :style="dirOn(d.id) ? 'border-color: currentColor' : ''" :title="dirTip(d.id)" @click="dirToggle(d.id)">{{ (dirOn(d.id) ? '✓ ' : '') + dirName(d.id) }}</button>
++                <span v-if="dirNext()" class="has-text-label">{{ dirNext() }}</span>
++            </div>
+         </div>
+ 
+         <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+@@ -1393,6 +1549,11 @@ export function drawWarriors(){
+                 </div>
+                 ${statRow('wr')}
+                 <div>${perkChips('wr')}</div>
++                <div style="font-size:0.8rem; margin:0.2rem 0;">
++                    <div v-if="wr.status === 'active' && !(wr.out > 0)" class="has-text-info">{{ contrib(wr) }}</div>
++                    <div v-else class="has-text-caution">${loc('sw_c_none')}</div>
++                    <div class="has-text-label">{{ risk(wr) }}</div>
++                </div>
+                 <div style="font-size:0.85rem">${loc('sw_loyalty')}: <span :class="loyClass(wr)">{{ Math.round(wr.loyalty) }} ({{ mood(wr) }})</span></div>
+                 <div style="font-size:0.85rem">${loc('sw_meter')}: <span :class="meterClass(wr)">{{ Math.floor(wr.meter) }}</span>
+                     <span v-if="stage(wr) > 0" :class="meterClass(wr)"> · {{ warnText(wr) }}</span>
+@@ -1438,6 +1599,7 @@ export function drawWarriors(){
+                 <div style="font-size:0.85rem">{{ temperName(wr.temper) }} · ${loc('sw_potential')} {{ pot(wr) }}</div>
+                 ${statRow('wr')}
+                 <div>${perkChips('wr')}</div>
++                <div style="font-size:0.8rem; margin:0.2rem 0;" class="has-text-info">{{ wouldAdd(wr) }}</div>
+                 <div style="font-size:0.85rem">${loc('sw_fee')}: \${{ money(wr.fee) }} · ${loc('sw_wage')}: \${{ money(wage(wr)) }} ${loc('sw_per_day')}</div>
+                 <div style="margin-top:0.4rem; display:flex; gap:0.3rem;">
+                     <button class="button is-small" :disabled="w.roster.length >= seats() || !afford(wr.fee)" @click="hireW(wr.id)">${loc('sw_hire')}</button>
+@@ -1468,6 +1630,16 @@ export function drawWarriors(){
+         methods: {
+             unlocked(){ return yokiActive() && (seats() > 0 || orgCount() > 0); },
+             seats(){ return seats(); },
++            total(){ return rosterLine(); },
++            contrib(wr){ return contribLine(wr); },
++            wouldAdd(wr){ return contribLine(wr, loc('sw_c_would')); },
++            risk(wr){ return riskLine(wr); },
++            dirs(){ return directiveList.filter(d => seats() >= d.seat); },
++            dirOn(id){ return directiveOn(id); },
++            dirName(id){ return id === 'card' ? loc(`sw_dir_card_${w.dir.card}`) : loc(`sw_dir_${id}`); },
++            dirTip(id){ return loc(`sw_dir_${id}_tip`); },
++            dirToggle(id){ toggleDirective(id); },
++            dirNext(){ let d = directiveList.find(x => seats() < x.seat); return d ? loc('sw_dir_next',[d.seat]) : ''; },
+             next(){ return nextSeat(); },
+             seatReq(r){ return loc(`sw_seat_req_${r}`); },
+             seatCost(c){ return costText(c); },
+diff --git a/src/wiki/change.js b/src/wiki/change.js
+index d5c692cc..5ffc27c8 100644
+--- a/src/wiki/change.js
++++ b/src/wiki/change.js
+@@ -2,6 +2,17 @@ import {} from './../vars.js';
+ import { clearElement } from './../functions.js';
+ 
+ export const changeList = [
++    { // Fan expansion (not part of the official game)
++        version: `1.4.10`,
++        revision: ` Silverblood Expansion v1.2 (part 2)`,
++        date: `11/28/2026`,
++        changes: [
++            `New lore: Silverbloods are a human people with silver sleeping in their blood. Only the few daughters in whom it wakes become warriors.`,
++            `Trust of the people (shown beside your race name) replaces the flat Outcast penalty. It changes army stress, taxes, warrior loyalty, and recruit fees and stats. It rises when warriors protect the people, and falls when monsters roam or a warrior Awakens.`,
++            `Each warrior card now shows what she adds to your settlement, and recruits show what they would add. Hover over a stat name to see what it does.`,
++            `Directives: standing orders that run your roster, one per Seat from Seat 2. Rotate, Hold when strained, Assign Handlers, a Black Card policy, and Auto-hire.`
++        ]
++    },
+     { // Fan expansion (not part of the official game)
+         version: `1.4.10`,
+         revision: ` Silverblood Expansion v1.2 (part 1b)`,
+diff --git a/src/wiki/warriors.js b/src/wiki/warriors.js
+index 6b36b304..b69ebce8 100644
+--- a/src/wiki/warriors.js
++++ b/src/wiki/warriors.js
+@@ -3,8 +3,8 @@
+ 
+ import { loc } from './../locale.js';
+ import { sideMenu, infoBoxBuilder } from './functions.js';
+-import { warriorVars, fights, perkList, temperaments, seatList, wildVars, duelVars } from './../warriors.js';
+-import { yokiVars } from './../silverblood.js';
++import { warriorVars, fights, perkList, temperaments, seatList, wildVars, duelVars, directiveList } from './../warriors.js';
++import { yokiVars, trustVars } from './../silverblood.js';
+ 
+ function table(rows, head){
+     const cell = 'color:inherit; border-color:rgba(128,128,128,0.35); padding:0.25rem 0.5rem;';
+@@ -31,6 +31,18 @@ export function warriorsPage(content){
+         1: [loc('race_silverblood'), loc('city_organization')],
+     });
+ 
++    let tr = section(main,'trust',3,{
++        1: [trustVars.start],
++        2: [`${trustVars.taxSwing}%`, trustVars.loyaltyDay, `${trustVars.feeSwing * 100}%`, trustVars.statSwing],
++        3: [trustVars.start],
++    });
++    tr.append(table(['huntWin','duelWin','duelRepel','honour','abyssKill','awaken','mercy','wildSpawn','soldierKilled'].map(k => [loc(`wiki_warriors_trust_${k}`), (trustVars[k] > 0 ? '+' : '') + trustVars[k]]),
++        [loc('wiki_warriors_trust_event'), loc('wiki_warriors_trust_change')]));
++
++    let dir = section(main,'directives',1);
++    dir.append(table(directiveList.map(d => [d.seat, loc(d.id === 'card' ? 'sw_dir_card_tonic_honour' : `sw_dir_${d.id}`).replace(/:.*/, ''), loc(`sw_dir_${d.id}_tip`)]),
++        [loc('wiki_warriors_dir_seat'), loc('wiki_warriors_dir_name'), loc('wiki_warriors_effect')]));
++
+     let seat = section(main,'seats',2,{
+         1: [warriorVars.maxSlots],
+     });
+diff --git a/strings/strings.json b/strings/strings.json
+index e86be5b1..887c9c12 100644
+--- a/strings/strings.json
++++ b/strings/strings.json
+@@ -11641,8 +11641,8 @@
+   "wiki_search_placeholder": "No results found.",
+   "wiki_search_regex_support": "RegEx Supported",
+   "race_silverblood": "Silverblood",
+-  "race_silverblood_desc": "Silverbloods are humans infused with demon flesh, forged into silver-eyed warriors who hunt the monsters they are slowly becoming.",
+-  "race_silverblood_entity": "silver-eyed half-demon warriors",
++  "race_silverblood_desc": "A human people with a thread of silver in their blood. In most it sleeps. In a few daughters it wakes, and the Organization comes for them.",
++  "race_silverblood_entity": "humans with silver sleeping in their blood",
+   "race_silverblood_home": "Ashmere",
+   "race_silverblood_solar_red": "Greyspire",
+   "race_silverblood_solar_hell": "Cinderhold",
+@@ -11655,9 +11655,9 @@
+   "trait_yoki_power_name": "Demon Power",
+   "trait_yoki_power": "Your warriors draw on demonic power in battle, but the more they fight, the closer they come to Awakening.",
+   "trait_outcast_name": "Outcast",
+-  "trait_outcast": "Your citizens fear the warriors that protect them.",
++  "trait_outcast": "The daughters in whom the silver wakes are feared by their own people. How much depends on Trust.",
+   "wiki_trait_effect_yoki_power": "Combat rating increased by %0%. Warriors' Awakening meters fill at %1% speed.",
+-  "wiki_trait_effect_outcast": "Stress from your army is increased by %0%.",
++  "wiki_trait_effect_outcast": "Army stress is increased by %0% at 50 Trust. Doubled at 0 Trust, none at 100 Trust.",
+   "mods_title": "Mod Packs (Workshop)",
+   "mods_load": "Install Mod Pack",
+   "mods_clear": "Remove All Mods",
+@@ -11731,7 +11731,7 @@
+   "wiki_trait_effect_yoki_power_ex1": "Garrison soldiers are human. Only named warriors of the Organization can Awaken, each at her own hidden breaking point. An Awakened warrior becomes a monster that kills soldiers and adds stress until she is hunted down.",
+   "wiki_trait_effect_yoki_power_ex2": "The Organization, Handlers, the Silent Hall and the Apothecary help keep warriors stable. Wild Awakened Ones also roam the land. After building a fortress in Hell, you can hunt the five Abyssal Ones.",
+   "sw_title": "Warriors of the Organization",
+-  "sw_intro": "Elite warriors with their own stats, perks and moods. Only they can Awaken. Each has a personal meter and a hidden breaking point, with warnings as she nears it. Resting lowers the meter, but a resting warrior gives no bonuses and is still paid.",
++  "sw_intro": "Daughters in whom the silver blood woke. Only they can Awaken: each has a personal meter and a hidden breaking point, with warnings as she nears it. Resting lowers the meter, but a resting warrior adds nothing and is still paid.",
+   "sw_level": "Lv",
+   "sw_active": "Active",
+   "sw_resting": "Resting",
+@@ -11881,7 +11881,6 @@
+   "wiki_warriors_hall": "Hall of the Fallen",
+   "wiki_warriors_hall_para1": "Every warrior who falls, Awakens, deserts, retires, is dismissed or dies with honour is recorded in the Hall of the Fallen at the bottom of the warrior panel, with her service record. The Hall is kept across all your runs.",
+   "yoki_label_monsters": "Awakened: %0",
+-  "yoki_label_strained": "A warrior is strained",
+   "yoki_label_tooltip": "Awakened Ones kill soldiers and add stress until they are hunted. Check your warriors in Civics, Military.",
+   "city_silent_hall": "Silent Hall",
+   "city_silent_hall_desc": "A quiet sanctuary where warriors rest and steady their minds.",
+@@ -12095,5 +12094,66 @@
+   "wiki_warriors_duels_para4": "The fight adds %0 to each fighter's meter at the start, before the result. If that pushes a warrior past her limit, she Awakens in the middle of the fight. Her sister, if one is with her, has a %1 chance to cut her down before the change is complete: no new monster, but she carries it (+%2 meter). Otherwise the sister finishes the fight alone.",
+   "wiki_warriors_duels_para5": "Set a warrior's Stance to Hold back to keep her out of duels. Hot-headed warriors ignore it %0 of the time and Volatile ones %1.",
+   "wiki_warriors_sense_half": "Sense / 2 %",
+-  "wiki_warriors_mercy_formula": "%0% + Will / %1"
++  "wiki_warriors_mercy_formula": "%0% + Will / %1",
++  "yoki_label_trust": "Trust %0",
++  "yoki_trust_band_0": "Trust has collapsed. The people fear their silver-blooded daughters more than the monsters.",
++  "yoki_trust_band_1": "The people's Trust in the Organization is uneasy.",
++  "yoki_trust_band_2": "The people trust their warriors. Families are proud when the silver wakes.",
++  "yoki_trust_tooltip": "Trust of the people: %0 / 100. Army stress from Outcast +%1%. Taxes %2%. Warrior loyalty %3 per day. Recruit fees %4%. Recruit stats %5. Rises when warriors protect the people, falls when Awakened Ones roam or a warrior Awakens.",
++  "sw_stat_str_tip": "Strength: your army rating, duel strength, and how strong she would be if she Awakened.",
++  "sw_stat_spd_tip": "Speed: Abyssal hunt cooldown, lower death chance, duel strength, and arriving first when a monster attacks.",
++  "sw_stat_ctl_tip": "Control: how slowly her Awakening meter fills, and her chance to defy death.",
++  "sw_stat_sns_tip": "Sense: damage in hunts, and her chance to notice an attack and step in.",
++  "sw_stat_wil_tip": "Will: lowers army stress, raises her chance to defy death, and helps her strike a mercy blow.",
++  "sw_c_army": "Army +%0%",
++  "sw_c_hunt": "Hunts +%0%",
++  "sw_c_stress": "Stress -%0%",
++  "sw_c_abyss": "Abyss cooldown -%0%",
++  "sw_c_losses": "Hunt losses -%0%",
++  "sw_c_haunted": "+1 army stress",
++  "sw_c_duel": "Duel strength %0 (%1% to step in)",
++  "sw_c_duel_held": "Duel strength %0 (holding back)",
++  "sw_c_meter": "Awakening rate x%0",
++  "sw_c_defy": "Defy death %0%",
++  "sw_c_none": "Not active: adds nothing right now.",
++  "sw_c_would": "Would add:",
++  "sw_c_total": "Your %0 active warriors:",
++  "sw_c_total_none": "No active warriors: they add nothing right now.",
++  "sw_dir_title": "Directives",
++  "sw_dir_next": "Next at Seat %0",
++  "sw_dir_rotate": "Rotate",
++  "sw_dir_rotate_tip": "A warrior rests on her own when she is strained, and returns when she has calmed down. Warriors you rest yourself stay resting.",
++  "sw_dir_hold": "Hold when strained",
++  "sw_dir_hold_tip": "Strained warriors hold back from duels, as if their Stance were Hold back.",
++  "sw_dir_handlers": "Assign Handlers",
++  "sw_dir_handlers_tip": "Your Handlers always go to the warriors closest to their limit.",
++  "sw_dir_card_ask": "Black Card: ask me",
++  "sw_dir_card_tonic": "Black Card: Tonic",
++  "sw_dir_card_tonic_honour": "Black Card: Tonic, else honour",
++  "sw_dir_card_honour": "Black Card: honour",
++  "sw_dir_card_tip": "What to do when a warrior sends her Black Card. Tap to change. Ask me: you decide. Tonic: use one if you have it, otherwise ask. Tonic, else honour: use one if you have it, otherwise honour the card. Honour: always honour it.",
++  "sw_dir_hire": "Auto-hire",
++  "sw_dir_hire_tip": "When a Seat is free, hire the best recruit whose fee is at most half your Money.",
++  "sw_dir_rested": "%0 is strained and has been sent to rest.",
++  "sw_dir_returned": "%0 has calmed down and returns to duty.",
++  "sw_dir_hired": "The Organization hired %0 to fill an empty Seat.",
++  "wiki_warriors_trust": "Trust of the People",
++  "wiki_warriors_trust_para1": "Silverbloods are a human people with silver sleeping in their blood. The daughters in whom it wakes become warriors, feared by their own people. Trust (0 to 100, starting at %0) measures how the people feel about them, and is shown beside your race name.",
++  "wiki_warriors_trust_para2": "Trust replaces the flat Outcast penalty. Army stress from Outcast scales from double at 0 Trust to none at 100. Taxes change by up to %0, warrior loyalty by up to %1 per day, recruit fees by up to %2, and recruit stats by up to %3.",
++  "wiki_warriors_trust_para3": "Trust slowly drifts back toward %0, and falls a little every day for each Awakened One at large.",
++  "wiki_warriors_trust_event": "Event",
++  "wiki_warriors_trust_change": "Trust",
++  "wiki_warriors_trust_huntWin": "Awakened One hunted down",
++  "wiki_warriors_trust_duelWin": "Warrior wins a duel",
++  "wiki_warriors_trust_duelRepel": "Warrior drives off an Awakened One",
++  "wiki_warriors_trust_honour": "Black Card honoured",
++  "wiki_warriors_trust_abyssKill": "Abyssal One slain",
++  "wiki_warriors_trust_awaken": "A warrior Awakens",
++  "wiki_warriors_trust_mercy": "A warrior is cut down as she Awakens",
++  "wiki_warriors_trust_wildSpawn": "A wild Awakened One appears",
++  "wiki_warriors_trust_soldierKilled": "An Awakened One kills a soldier",
++  "wiki_warriors_directives": "Directives",
++  "wiki_warriors_directives_para1": "Directives are standing orders that run your roster for you. One unlocks with each Seat from Seat 2. Each warrior card also shows what she adds to your settlement right now, and recruits show what they would add.",
++  "wiki_warriors_dir_seat": "Seat",
++  "wiki_warriors_dir_name": "Directive"
+ }
+-- 
+2.43.0
+
