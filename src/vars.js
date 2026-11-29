@@ -1357,6 +1357,13 @@ if (!global.settings['showStorage']){
 if (!global.settings.hasOwnProperty('touch')){
     global.settings['touch'] = false;
 }
+// Expansion: switch touch mode on once for phones. Turning it off later is kept.
+if (!global.settings.hasOwnProperty('touchAuto')){
+    global.settings['touchAuto'] = true;
+    if (typeof document !== 'undefined' && typeof navigator !== 'undefined' && 'ontouchstart' in document.documentElement && /Mobi/.test(navigator.userAgent)){
+        global.settings['touch'] = true;
+    }
+}
 
 if (!global.settings.hasOwnProperty('lowPowerBalance')){
     global.settings['lowPowerBalance'] = false;

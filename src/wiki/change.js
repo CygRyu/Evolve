@@ -4,6 +4,16 @@ import { clearElement } from './../functions.js';
 export const changeList = [
     { // Fan expansion (not part of the official game)
         version: `1.4.10`,
+        revision: ` Silverblood Expansion v1.2 (part 4)`,
+        date: `11/29/2026`,
+        changes: [
+            `Phone layout: the top bar and footer no longer cover the game, panels use the page instead of their own scroll boxes, tab rows wrap instead of being cut off, and buttons sit two per row.`,
+            `Touch mode now works as intended: tap a building to see its costs, then press the button inside the tooltip to build. It turns on automatically on phones. You can switch it off in Settings (Touch Device).`,
+            `Fix (base game): with Touch Device on, tapping a building bought it straight away instead of showing its tooltip.`
+        ]
+    },
+    { // Fan expansion (not part of the official game)
+        version: `1.4.10`,
         revision: ` Silverblood Expansion v1.2 (part 3)`,
         date: `11/29/2026`,
         changes: [

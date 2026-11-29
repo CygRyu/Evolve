@@ -15,6 +15,7 @@ import { renderTauCeti, syndicate, shipFuelUse, spacePlanetStats, genXYcoord, sh
 import { arpa, buildArpa, sequenceLabs } from './arpa.js';
 import { events, eventList } from './events.js';
 import { yokiTick, yokiStress, yokiStressCut, awakeningLabel, awakeningTooltip, awakeningClass, infestedTick, silentHallUpkeep, outcastStress, trustTaxMult, ichorCap, crucibleTick, crucibleKnowledgeMult } from './silverblood.js';
+import { initMobile } from './mobile.js'; // Expansion
 import { defineGovernor, govern, govActive, removeTask } from './governor.js';
 import { production, highPopAdjust, teamster, factoryBonus } from './prod.js';
 import { swissKnife } from './tech.js';
@@ -206,6 +207,7 @@ if (global.r_queue.display){
 }
 
 mainVue();
+initMobile(); // Expansion
 
 if (global['new']){
     messageQueue(loc('new'), 'warning',false,['progress']);

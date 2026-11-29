@@ -66,6 +66,17 @@ Notes:
 
 Notes:
 
+## 4e. Playing on a phone
+- [ ] Nothing is covered by the top bar or the footer links. The footer is at the very end of the page.
+- [ ] No sideways scrolling on any tab. Tab rows wrap onto a second line instead of being cut off.
+- [ ] The message log shows a few lines, and the resource list scrolls inside its own box.
+- [ ] Tapping a building shows its tooltip and does not build it. The button inside the tooltip builds it. Tapping empty space closes the tooltip.
+- [ ] Settings, Touch Device: switching it off makes a tap build straight away again, and it stays off after a reload.
+- [ ] The warrior panel, record dialog and Black Card buttons are all usable.
+- [ ] Desktop still looks exactly the same.
+
+Notes:
+
 ## 4b. Wild Awakened Ones and duels
 - [ ] After the first Organization, and once you have 10 soldiers, wild Awakened Ones with generated names appear now and then (about every 30 minutes early on). Their strength is never above what your army can hunt.
 - [ ] Awakened Ones never kill your last 3 soldiers.

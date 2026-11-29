@@ -1,0 +1,209 @@
+// Expansion: phone layout.
+//
+// Only applies on narrow screens (phones, small tablets in portrait).
+// The desktop layout is untouched. Imported at the end of evolve.less.
+//
+// On a phone the three desktop columns stack, so anything sized to the
+// full window height, pinned to the top/bottom, or set to clip
+// sideways gets in the way. This file undoes those for small screens.
+
+@phone: ~"only screen and (max-width: 48rem)";
+
+@media @phone {
+    // Top bar: stick to the top of the page instead of floating over it.
+    .topBar {
+        position: sticky;
+        top: 0;
+        height: auto;
+        min-height: 1.4rem;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        column-gap: .5rem;
+        padding: 0 .5rem;
+        font-size: .9rem;
+
+        .planetWrap,
+        .version {
+            flex: 0 0 auto;
+        }
+
+        .calendar {
+            margin: 0;
+            flex: 1 1 auto;
+            text-align: center;
+        }
+    }
+
+    // Footer links: part of the page, at the very end, wrapping onto lines.
+    .promoBar {
+        position: static;
+        height: auto;
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: .5rem .25rem 1rem;
+        line-height: 1.6rem;
+
+        .left {
+            width: 100%;
+            margin: 0;
+            text-align: center;
+        }
+
+        .right {
+            position: static;
+            width: 100%;
+            margin: 0;
+            text-align: center;
+
+            .external-links li {
+                display: inline-block;
+            }
+        }
+    }
+
+    .main {
+        margin: .5rem .5rem 0;
+        overflow: visible;
+
+        > .columns > :first-child {
+            min-width: 0;
+        }
+
+        // Left column (race, message log, resources): only as tall as it needs.
+        .leftColumn {
+            height: auto;
+        }
+
+        .race {
+            margin-top: .25rem;
+            flex-wrap: wrap;
+            row-gap: .25rem;
+        }
+
+        // Resources: a scrolling box, so the game is still below it.
+        // The game sets these heights inline for desktop, hence !important.
+        .resources {
+            height: auto !important;
+            max-height: 40vh;
+            overflow-y: auto;
+        }
+
+        .msgQueue {
+            height: 7rem !important;
+            resize: none;
+
+            &.right {
+                height: auto;
+                max-height: 50vh;
+            }
+        }
+
+        // Tab contents: let the page scroll, not a full-height box inside it.
+        .resTabs > section,
+        .govTabs2 > section,
+        .sticky {
+            position: static;
+            height: auto;
+            max-height: none;
+            overflow: visible;
+        }
+
+        .queueCol div.bldQueue:first-child {
+            margin-top: .5rem;
+        }
+
+        h2,
+        .buildList {
+            margin-left: .25rem;
+        }
+    }
+
+    .sticky {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
+
+    // Tab rows: wrap onto more lines instead of cutting tabs off.
+    .tabs,
+    .tabs:not(:last-child) {
+        overflow: visible;
+    }
+
+    .tabs > ul {
+        flex-wrap: wrap;
+        flex-shrink: 1;
+        margin-left: 0 !important;
+        border-bottom: none;
+    }
+
+    .tabs a {
+        padding: .35em .6em;
+    }
+
+    // Message filters: wrap instead of cutting off.
+    .msgQueueFilters,
+    .hscroll {
+        white-space: normal;
+        overflow: visible;
+        height: auto !important;
+    }
+
+    // Buildings and other buttons: two per row, using the whole width.
+    #mainColumn .action {
+        width: calc(50% - .5rem);
+        margin-right: .5rem;
+        vertical-align: top;
+
+        a.button {
+            width: 100%;
+            min-width: 0;
+            padding-left: .25rem;
+            padding-right: .25rem;
+            white-space: normal;
+            height: auto;
+            min-height: 2.5rem;
+            line-height: 1.2;
+        }
+    }
+
+    .actionWidth {
+        max-width: 100%;
+    }
+
+    .industry,
+    .arpaProject {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .job {
+        min-width: 0;
+    }
+
+    // Tooltips and dialogs: never wider than the screen.
+    .main > div.popper,
+    body .modal > div.popper,
+    .main > div.popper.wide,
+    body .modal > div.popper.wide {
+        max-width: 95vw;
+    }
+
+    .infoBox {
+        max-width: 100%;
+    }
+
+    .modal-card,
+    .modal-content {
+        width: 95vw;
+        max-width: 95vw;
+        margin: 0 auto;
+    }
+
+    // Long words and numbers should wrap, not push the page sideways.
+    #mainColumn {
+        min-width: 0;
+        overflow-wrap: break-word;
+    }
+}

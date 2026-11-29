@@ -16,6 +16,9 @@ A human people with silver sleeping in their blood. In a few daughters it wakes:
 - **Demon Power:** +25% combat rating, but your warriors can Awaken.
 - **Outcast:** your people fear the daughters the silver wakes in. How much depends on **Trust**, which rises when warriors protect the people and falls when monsters roam or a warrior Awakens. Trust changes army stress, taxes, warrior loyalty and recruits.
 
+**Playing on a phone**
+The game has a phone layout. Tap a building to see what it costs, then press the button inside the tooltip to build it. This touch mode turns on by itself on phones, and you can switch it off in Settings (Touch Device).
+
 **Warriors of the Organization**
 Your garrison soldiers are human. Your real strength, and your real danger, are up to 8 named elite warriors in the Civics, Military tab. It works like Battle Brothers:
 
