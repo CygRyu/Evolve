@@ -68,6 +68,7 @@ Notes:
 
 ## 4e. Playing on a phone
 - [ ] Nothing is covered by the top bar or the footer links. The footer is at the very end of the page.
+- [ ] In landscape too: scroll to the bottom of each tab and check that the last buildings can be reached.
 - [ ] No sideways scrolling on any tab. Tab rows wrap onto a second line instead of being cut off.
 - [ ] The message log shows a few lines, and the resource list scrolls inside its own box.
 - [ ] Tapping a building shows its tooltip and does not build it. The button inside the tooltip builds it. Tapping empty space closes the tooltip.

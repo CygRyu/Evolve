@@ -4,6 +4,14 @@ import { clearElement } from './../functions.js';
 export const changeList = [
     { // Fan expansion (not part of the official game)
         version: `1.4.10`,
+        revision: ` Silverblood Expansion v1.2 (part 4b)`,
+        date: `11/30/2026`,
+        changes: [
+            `Phone layout now also applies in landscape: the whole page scrolls, so buildings at the bottom of a tab are no longer out of reach.`
+        ]
+    },
+    { // Fan expansion (not part of the official game)
+        version: `1.4.10`,
         revision: ` Silverblood Expansion v1.2 (part 4)`,
         date: `11/29/2026`,
         changes: [
