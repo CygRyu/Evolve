@@ -1,0 +1,59 @@
+From ed76aec8b2cbe8b12998aff2083e686dc9be4e5d Mon Sep 17 00:00:00 2001
+From: Evolve Expansion <expansion@example.com>
+Date: Mon, 30 Nov 2026 09:16:47 +0700
+Subject: [PATCH] Silverblood v1.2 part 4c: let phones scroll the page
+
+The desktop stylesheet sets html { overflow-y: hidden } because every
+panel scrolls in its own box there. The phone layout removed those
+boxes, so the page was taller than the screen but locked: a finger
+swipe did nothing, and buildings at the bottom were out of reach.
+
+The phone rules now set html { overflow-y: auto }.
+
+Tested with real touch events (touchStart/Move/End): swipes reach the
+last building at 915x412, 780x360 and 393x851, a swipe that starts on
+a building doesn't trigger it, and desktop is pixel-identical.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016HmsZPiTBCQAJJigd9ht6e
+---
+ src/mobile.less    | 8 ++++++++
+ src/wiki/change.js | 3 ++-
+ 2 files changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/src/mobile.less b/src/mobile.less
+index 21a4f95f..d228cbbd 100644
+--- a/src/mobile.less
++++ b/src/mobile.less
+@@ -14,6 +14,14 @@
+ @narrow: ~"only screen and (max-width: 48rem)";
+ 
+ @media @phone {
++    // The desktop stylesheet locks the page (html { overflow-y: hidden })
++    // because each panel scrolls in its own box there. Here the page itself
++    // must scroll, or a finger swipe does nothing.
++    html {
++        overflow-y: auto;
++        overscroll-behavior-y: none;
++    }
++
+     // Top bar: stick to the top of the page instead of floating over it.
+     .topBar {
+         position: sticky;
+diff --git a/src/wiki/change.js b/src/wiki/change.js
+index aa79fd4c..675f743a 100644
+--- a/src/wiki/change.js
++++ b/src/wiki/change.js
+@@ -7,7 +7,8 @@ export const changeList = [
+         revision: ` Silverblood Expansion v1.2 (part 4b)`,
+         date: `11/30/2026`,
+         changes: [
+-            `Phone layout now also applies in landscape: the whole page scrolls, so buildings at the bottom of a tab are no longer out of reach.`
++            `Phone layout now also applies in landscape: the whole page scrolls, so buildings at the bottom of a tab are no longer out of reach.`,
++            `Fix: on phones the page could not be scrolled with a finger at all.`
+         ]
+     },
+     { // Fan expansion (not part of the official game)
+-- 
+2.43.0
+
