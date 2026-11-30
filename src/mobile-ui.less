@@ -1,0 +1,564 @@
+// Expansion: the Mobile UI (Settings > Mobile UI).
+//
+// Everything here is under html.mobileUI, so the original layout is
+// unchanged when the setting is off. src/mobile.js builds the extra bars.
+//
+// The page is an app shell: the top bar and the resource bar at the top, the
+// game in the middle (the only part that scrolls), and a tab bar at the
+// bottom. The left column (race, resources, queue, log) becomes a bottom
+// sheet that the resource bar opens.
+
+@mNavH: 3.25rem;
+@mLine: rgba(127, 127, 127, .25);
+@mFill: rgba(127, 127, 127, .12);
+
+// Parts of the Mobile UI that the original layout never shows.
+.mCost,
+.mBuild,
+#mBar,
+#mNav,
+#mMore,
+#mScrim,
+#mSheetHead {
+    display: none;
+}
+
+html.mobileUI {
+    .phoneBase();
+
+    height: 100%;
+    overflow: hidden;
+    overflow: clip;
+
+    // clip, not just hidden: nothing may scroll the page itself (focus or
+    // scrollIntoView would otherwise slide the bars off screen).
+    body {
+        height: 100%;
+        height: 100dvh;
+        max-width: 48rem;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        overflow: clip;
+    }
+
+    .topBar {
+        position: relative;
+        flex: 0 0 auto;
+
+        .version {
+            display: none;
+        }
+    }
+
+    .promoBar,
+    #queueColumn {
+        display: none;
+    }
+
+    // The game: the one part of the page that scrolls.
+    #main.main {
+        flex: 1 1 auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0 .5rem 1.5rem;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        position: relative;
+
+        > .columns {
+            display: block;
+            margin: 0;
+        }
+    }
+
+    #mainColumn {
+        width: 100%;
+        max-width: 100%;
+        flex: none;
+        padding: 0;
+
+        .tab-item,
+        .content > .tab-content,
+        .content .tab-content {
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        // Sub tabs: one row that scrolls sideways.
+        .tabs {
+            overflow-x: auto;
+            scrollbar-width: none;
+
+            > ul {
+                flex-wrap: nowrap;
+            }
+
+            a {
+                padding: .55em .8em;
+                white-space: nowrap;
+            }
+        }
+    }
+
+    // The bottom tab bar replaces the main tab row.
+    #mainTabs > nav.tabs {
+        display: none;
+    }
+
+    // Resource bar --------------------------------------------------------
+
+    #mBar {
+        display: block;
+        flex: 0 0 auto;
+        padding: .35rem .5rem .4rem;
+        background-color: var(--mBg);
+        border-bottom: .0625rem solid @mLine;
+        position: relative;
+        z-index: 41;
+    }
+
+    .mPins {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: .35rem;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .mPin {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: .25rem .4rem;
+        border-radius: .375rem;
+        background: @mFill;
+        line-height: 1.25;
+    }
+
+    .mPinName,
+    .mPinRate {
+        font-size: .72rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mPinName {
+        opacity: .75;
+    }
+
+    .mPinAmt {
+        font-size: .9rem;
+        white-space: nowrap;
+    }
+
+    .mDim {
+        opacity: .6;
+    }
+
+    .mTools {
+        display: flex;
+        gap: .35rem;
+        margin-top: .35rem;
+
+        .mOpenRes,
+        .mOpenLog {
+            flex: 1 1 0;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .mTool {
+        min-height: 2.5rem;
+        padding: 0 .7rem;
+        border-radius: .375rem;
+        border: .0625rem solid @mLine;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: .85rem;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .mBadge:not(:empty) {
+        margin-left: .25rem;
+        font-weight: 600;
+    }
+
+    // Bottom tab bar -------------------------------------------------------
+
+    #mNav {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        flex: 0 0 auto;
+        background-color: var(--mBg);
+        border-top: .0625rem solid @mLine;
+        padding-bottom: env(safe-area-inset-bottom, 0);
+        position: relative;
+        z-index: 45;
+
+        button {
+            height: @mNavH;
+            padding: 0 .15rem;
+            border: 0;
+            border-top: .125rem solid transparent;
+            background: none;
+            color: inherit;
+            font: inherit;
+            font-size: .8rem;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+
+            &.is-active {
+                border-top-color: currentColor;
+                font-weight: 600;
+            }
+        }
+    }
+
+    #mMore:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        bottom: ~"calc(@{mNavH} + env(safe-area-inset-bottom, 0px) + .25rem)";
+        right: ~"max(.5rem, calc((100vw - 48rem) / 2 + .5rem))";
+        min-width: 12rem;
+        padding: .25rem 0;
+        background-color: var(--mBg);
+        border: .0625rem solid @mLine;
+        border-radius: .5rem;
+        box-shadow: 0 .25rem 1.5rem rgba(0, 0, 0, .45);
+        z-index: 46;
+
+        button,
+        a {
+            display: flex;
+            align-items: center;
+            min-height: 2.75rem;
+            margin: 0;
+            padding: 0 1rem;
+            line-height: 1.2;
+            border: 0;
+            background: none;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+    }
+
+    // Sheets: the left column, over the game ------------------------------
+
+    .leftColumn {
+        display: none;
+    }
+
+    &.mSheet #mScrim,
+    &.mMoreOpen #mScrim {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: ~"calc(@{mNavH} + env(safe-area-inset-bottom, 0px))";
+        background: rgba(0, 0, 0, .45);
+        z-index: 39;
+    }
+
+    &.mSheet .main .leftColumn {
+        display: block;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: ~"calc(@{mNavH} + env(safe-area-inset-bottom, 0px))";
+        max-width: 48rem;
+        margin: 0 auto;
+        height: auto;
+        max-height: 78vh;
+        max-height: 78dvh;
+        padding: 0 .75rem 1rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background-color: var(--mBg);
+        border-radius: 1rem 1rem 0 0;
+        box-shadow: 0 -.25rem 1.5rem rgba(0, 0, 0, .5);
+        z-index: 40;
+    }
+
+    #mSheetHead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .5rem;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding: .6rem 0;
+        background-color: var(--mBg);
+        border-bottom: .0625rem solid @mLine;
+
+        .mSheetTitle {
+            flex: 1 1 auto;
+            font-weight: 600;
+        }
+
+        .mPinHint {
+            display: none;
+            width: 100%;
+            font-size: .8rem;
+            opacity: .8;
+        }
+    }
+
+    &.mPinMode #mSheetHead .mPinHint {
+        display: block;
+    }
+
+    &.mSheet-res #sideQueue,
+    &.mSheet-log #race,
+    &.mSheet-log #resources,
+    &.mSheet-log #mSheetHead .mPinEdit {
+        display: none;
+    }
+
+    &.mSheet .main .resources {
+        max-height: none;
+        overflow: visible;
+    }
+
+    &.mSheet-log .main .msgQueue,
+    &.mSheet-log .main .msgQueue.right {
+        height: auto !important;
+        max-height: none;
+        resize: none;
+    }
+
+    #resources .resource {
+        min-height: 2.25rem;
+        align-items: center;
+        border-bottom: .0625rem solid rgba(127, 127, 127, .15);
+    }
+
+    #resources .resource.mPinned .res::before {
+        content: "\2605\00a0";
+    }
+
+    &.mPinMode #resources .resource {
+        cursor: pointer;
+    }
+
+    // Buildings, research and evolution: one full-width row each ----------
+
+    #mainColumn .action.mAct {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+        align-items: center;
+        width: 100%;
+        margin: 0;
+        position: relative;
+        border-bottom: .0625rem solid @mLine;
+
+        a.button {
+            grid-column: 1;
+            grid-row: 1;
+            display: block;
+            width: auto;
+            min-width: 0;
+            height: auto;
+            min-height: 0;
+            margin: 0;
+            padding: .55rem .25rem .1rem;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            text-align: left;
+            white-space: normal;
+            line-height: 1.3;
+
+            .aTitle {
+                line-height: 1.3;
+            }
+
+            span.count {
+                position: static;
+                display: inline;
+                height: auto;
+                margin-left: .4rem;
+                padding: 0;
+                line-height: inherit;
+                border-radius: 0;
+                background: none;
+                opacity: .7;
+
+                &::before { content: "("; }
+                &::after { content: ")"; }
+            }
+        }
+
+        &.hl a.button {
+            border: 0;
+            border-left: .1875rem solid currentColor;
+        }
+
+        &.cna:not(.cnam) a.button .aTitle {
+            opacity: .65;
+        }
+
+        .mCost {
+            grid-column: 1;
+            grid-row: 2;
+            display: block;
+            min-width: 0;
+            padding: 0 .25rem .5rem;
+            font-size: .78rem;
+            line-height: 1.4;
+
+            span {
+                display: inline-block;
+                margin-right: .6rem;
+                white-space: nowrap;
+            }
+
+            .mOk {
+                opacity: .75;
+            }
+        }
+
+        div.special,
+        span.on,
+        span.off {
+            position: static;
+            grid-row: 1 / 3;
+            min-width: 2.25rem;
+            height: 2.25rem;
+            line-height: 2.25rem;
+            margin-left: .3rem;
+            padding: 0 .4rem;
+            border-radius: .375rem;
+            text-align: center;
+        }
+
+        div.special {
+            grid-column: 2;
+            width: 2.25rem;
+
+            svg {
+                left: 0;
+                top: .15rem;
+            }
+        }
+
+        span.off {
+            grid-column: 3;
+        }
+
+        span.on {
+            grid-column: 4;
+        }
+
+        .mBuild {
+            grid-column: 5;
+            grid-row: 1 / 3;
+            display: block;
+            min-width: 3.25rem;
+            height: 2.75rem;
+            line-height: 2.75rem;
+            margin: .25rem 0 .25rem .4rem;
+            padding: 0 .5rem;
+            border: .0625rem solid @mLine;
+            border-radius: .375rem;
+            color: inherit;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        &.cna .mBuild {
+            opacity: .45;
+        }
+
+        div.repair {
+            grid-column: 1;
+        }
+    }
+
+    // Jobs: name, count, then finger-sized - and + on the right.
+    #mainColumn .job {
+        width: 100%;
+        min-width: 0;
+        margin-left: 0;
+        padding: .2rem 0;
+        border-bottom: .0625rem solid rgba(127, 127, 127, .15);
+
+        .job_label {
+            flex: 1 1 auto;
+            min-width: 0;
+
+            > h3 {
+                flex: 1 1 auto;
+                width: auto;
+                min-width: 0;
+            }
+        }
+
+        .controls {
+            display: flex;
+            flex: 0 0 auto;
+            margin-left: .5rem;
+
+            .add,
+            .sub {
+                min-width: 2.75rem;
+                height: 2.5rem;
+                line-height: 2.5rem;
+                margin: 0;
+                padding: 0;
+                text-align: center;
+            }
+        }
+    }
+}
+
+// Phones in landscape: the resource bar on one line, to leave room for the game.
+@media only screen and (max-height: 32rem) {
+    html.mobileUI {
+        #mBar {
+            display: flex;
+            align-items: center;
+            gap: .35rem;
+        }
+
+        .mPins {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .mTools {
+            flex: 0 0 auto;
+            margin-top: 0;
+
+            .mOpenRes,
+            .mOpenLog {
+                flex: 0 0 auto;
+            }
+        }
+    }
+}

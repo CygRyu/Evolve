@@ -15,6 +15,7 @@ import { renderEdenic } from './edenic.js';
 import { drawShipYard, clearShipDrag, renderTauCeti } from './truepath.js';
 import { arpa, clearGeneticsDrag } from './arpa.js';
 import { modPacks, installPack, removePack, modRaceOwner } from './mods.js';
+import { setMobileUI } from './mobile.js'; // Expansion
 
 // Expansion: mod pack UI state
 const modUI = {
@@ -184,6 +185,10 @@ export function mainVue(){
                 $('html').removeClass();
                 $('html').addClass(theme);
                 $('html').addClass(global.settings.font);
+                if (global.settings.mobileUI){ $('html').addClass('mobileUI'); } // Expansion
+            },
+            toggleMobileUI(){ // Expansion
+                setMobileUI(global.settings.mobileUI);
             },
             numNotation(notation){
                 global.settings.affix = notation;
@@ -260,7 +265,7 @@ export function mainVue(){
         }
     });
 
-    ['1','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17'].forEach(function(k){
+    ['1','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18'].forEach(function(k){
         popover(`settings${k}`, function(){
                 return loc(`settings${k}`);
             },
@@ -938,6 +943,7 @@ export function index(){
     clearElement($('body'));
 
     $('html').addClass(global.settings.font);
+    if (global.settings.mobileUI){ $('html').addClass('mobileUI'); } // Expansion
 
     // Top Bar
     $('body').append(`<div id="topBar" class="topBar">
@@ -1459,6 +1465,7 @@ export function index(){
         <b-switch class="setting" v-model="s.tabLoad" @input="toggleTabLoad"><span class="settings11" aria-label="${loc('settings11')}">{{ 'tabLoad' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.boring"><span class="settings10" aria-label="${loc('settings10')}">{{ 'boring' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.touch"><span class="settings16" aria-label="${loc('settings16')}">{{ 'touch' | label }}</span></b-switch>
+        <b-switch class="setting" v-model="s.mobileUI" @input="toggleMobileUI"><span class="settings18" aria-label="${loc('settings18')}">{{ 'mobile_ui' | label }}</span></b-switch>
         <div>
             <div>${loc('key_mappings')}</div>
             <div class="keyMap"><span>${loc('multiplier',[10])}</span> <b-input v-model="s.keyMap.x10" id="x10Key"></b-input></div>

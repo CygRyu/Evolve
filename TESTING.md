@@ -78,6 +78,19 @@ Notes:
 
 Notes:
 
+## 4f. Mobile UI
+- [ ] A new save on a phone starts with the Mobile UI: resource bar at the top, tab bar at the bottom. On PC a new save starts with the original layout.
+- [ ] Settings, Mobile UI: switching it off brings back the original layout straight away, switching it on brings the Mobile UI back. The choice is kept after a reload, on phone and PC.
+- [ ] Buildings are one per row, with their cost underneath (orange when you can't afford it yet, red when it's over your storage) and a +1 button on the right.
+- [ ] The +1 button builds without opening the tooltip. Tapping the building name still opens the tooltip.
+- [ ] Step ×10/×25/×100 builds that many at once, and also works on job and power buttons. Gathering stays one per tap.
+- [ ] Resources opens the full resource list over the game. Edit pins: tap resources to choose the four shown in the top bar.
+- [ ] Queue & Log opens the build queue and message log, with a count of new messages on the button.
+- [ ] More holds the remaining tabs (Stats, Settings and so on) and the wiki link.
+- [ ] Landscape: the resource bar fits on one line and the game still has room.
+
+Notes:
+
 ## 4b. Wild Awakened Ones and duels
 - [ ] After the first Organization, and once you have 10 soldiers, wild Awakened Ones with generated names appear now and then (about every 30 minutes early on). Their strength is never above what your army can hunt.
 - [ ] Awakened Ones never kill your last 3 soldiers.

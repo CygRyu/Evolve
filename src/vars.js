@@ -1365,6 +1365,19 @@ if (!global.settings.hasOwnProperty('touchAuto')){
     }
 }
 
+// Expansion: Mobile UI. On by default on phones and tablets, off on PC.
+// Decided once per save, so a player's own choice is kept afterwards.
+if (!global.settings.hasOwnProperty('mobileUIAuto')){
+    global.settings['mobileUIAuto'] = true;
+    global.settings['mobileUI'] = isMobileDevice();
+}
+if (!global.settings.hasOwnProperty('mobileUI')){
+    global.settings['mobileUI'] = false;
+}
+if (!Array.isArray(global.settings['mobilePins'])){
+    global.settings['mobilePins'] = [];
+}
+
 if (!global.settings.hasOwnProperty('lowPowerBalance')){
     global.settings['lowPowerBalance'] = false;
 }
@@ -2021,6 +2034,16 @@ function newGameData(){
     global['new'] = true;
 }
 
+// Expansion: phones and tablets, by touch support and user agent.
+export function isMobileDevice(){
+    if (typeof document === 'undefined' || typeof navigator === 'undefined'){ return false; }
+    return ('ontouchstart' in document.documentElement) && /Mobi|Android|iPhone|iPod/.test(navigator.userAgent);
+}
+
+// Expansion: the Mobile UI step selector (x1, x10, x25, x100). Phones have no
+// modifier keys, so this stands in for them.
+export var mobileStep = { v: 1 };
+
 export var keyMap = {
     x10: false,
     x25: false,
@@ -2041,6 +2064,9 @@ export function keyMultiplier(){
             number *= 100;
         }
     }
+    if (global.settings['mobileUI'] && mobileStep.v > 1){ // Expansion
+        number *= mobileStep.v;
+    }
     return number;
 }
 
@@ -2052,7 +2078,9 @@ export function convertVersion(version){
 }
 
 export function resizeGame(){
-    if ($(window).width() >= 1400 && $('#msgQueue:not(.right)')){
+    // Expansion: the Mobile UI keeps the queue and log in the left column.
+    let wide = $(window).width() >= 1400 && !global.settings['mobileUI'];
+    if (wide && $('#msgQueue:not(.right)')){
         let build = $('#buildQueue').detach();
         build.addClass('right');
         build.removeClass('has-text-info');
@@ -2068,7 +2096,7 @@ export function resizeGame(){
         $('#mainColumn').addClass('is-half');
 
     }
-    else if ($(window).width() < 1400 && $('#msgQueue').hasClass('right')){
+    else if (!wide && $('#msgQueue').hasClass('right')){
         let build = $('#buildQueue').detach();
         build.removeClass('right');
         build.addClass('has-text-info');

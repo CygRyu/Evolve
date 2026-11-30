@@ -18,6 +18,7 @@ import { defineGovernor, govActive, removeTask, gov_tasks } from './governor.js'
 import { bioseed } from './resets.js';
 import { loadTab } from './index.js';
 import { modRaceKeys } from './mods.js';
+import { mobileAction } from './mobile.js'; // Expansion
 import { yokiHunt, yokiHuntEffect, abyssAvailable, abyssTitle, abyssEffect, abyssHunt, yokiHuntAvailable, organizationEffect, silentHallEffect, apothecaryEffect, crucibleEffect } from './silverblood.js';
 
 export const actions = {
@@ -6389,6 +6390,7 @@ export function setAction(c_action,action,type,old,prediction){
     }
 
     let parent = c_action['highlight'] && c_action.highlight() ? $(`<div id="${id}" class="action hl"${reqs}></div>`) : $(`<div id="${id}" class="action"${reqs}></div>`);
+    if (!old && !prediction){ parent.addClass('mAct'); } // Expansion: Mobile UI row
     if (!checkAffordable(c_action,false,(['genes','blood'].includes(action)))){
         parent.addClass('cna');
     }
@@ -6485,6 +6487,12 @@ export function setAction(c_action,action,type,old,prediction){
     if (c_action['emblem']){
         let emblem = c_action.emblem();
         parent.append($(emblem));
+    }
+
+    // Expansion: Mobile UI cost line and build button. Hidden unless the
+    // Mobile UI is on. v-pre keeps Vue from touching what mobile.js writes.
+    if (!old && !prediction){
+        parent.append($(`<span class="mCost" v-pre></span><a class="mBuild" role="button" v-pre></a>`));
     }
 
     let modal = {
@@ -6639,6 +6647,15 @@ export function setAction(c_action,action,type,old,prediction){
         wide: c_action['wide'],
         classes: c_action.hasOwnProperty('class') ? c_action.class : false,
     });
+
+    if (!old && !prediction){ // Expansion: Mobile UI
+        let raw = ['genes','blood'].includes(action);
+        mobileAction(id, {
+            title: function(){ return typeof c_action.title === 'string' ? c_action.title : c_action.title(); },
+            costs: function(){ return c_action['cost'] ? (raw ? c_action.cost : adjustCosts(c_action)) : false; },
+            run: function(){ runAction(c_action,action,type); }
+        });
+    }
 }
 
 function runAction(c_action,action,type){
