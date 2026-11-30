@@ -7,7 +7,8 @@ export const changeList = [
         revision: ` Silverblood Expansion v1.2 (part 4b)`,
         date: `11/30/2026`,
         changes: [
-            `Phone layout now also applies in landscape: the whole page scrolls, so buildings at the bottom of a tab are no longer out of reach.`
+            `Phone layout now also applies in landscape: the whole page scrolls, so buildings at the bottom of a tab are no longer out of reach.`,
+            `Fix: on phones the page could not be scrolled with a finger at all.`
         ]
     },
     { // Fan expansion (not part of the official game)

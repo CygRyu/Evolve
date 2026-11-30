@@ -14,6 +14,14 @@
 @narrow: ~"only screen and (max-width: 48rem)";
 
 @media @phone {
+    // The desktop stylesheet locks the page (html { overflow-y: hidden })
+    // because each panel scrolls in its own box there. Here the page itself
+    // must scroll, or a finger swipe does nothing.
+    html {
+        overflow-y: auto;
+        overscroll-behavior-y: none;
+    }
+
     // Top bar: stick to the top of the page instead of floating over it.
     .topBar {
         position: sticky;
